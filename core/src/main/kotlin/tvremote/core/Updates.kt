@@ -21,16 +21,16 @@ data class Update(val version: String, val files: List<UpdateFile>)
 data class UpdateFile(val name: String, val size: Long, val sha256: String)
 
 /**
- * Finds new versions among the releases on GitHub. The list of files is signed with the key that signs the app,
+ * Finds new versions on the "updates" branch of the project on GitHub. The list of files is signed with the key that signs the app,
  * so a file that somebody else put there is never used.
  */
 class Updates(
-    private val address: String = "https://github.com/Premium-Slice/Personal-TV-remote/releases",
+    private val address: String = "https://raw.githubusercontent.com/Premium-Slice/Personal-TV-remote/updates",
     private val publicKey: String = PUBLIC_KEY,
 ) {
     /** Gives null if [current] is the newest version for this [kind] of device. */
     fun find(current: String, kind: String): Update? {
-        val list = open("$address/latest/download/$LIST").use { it.readAtMost(MAX_LIST) }.decodeToString()
+        val list = open("$address/$LIST").use { it.readAtMost(MAX_LIST) }.decodeToString()
         val signature = list.substringBefore('\n').trim()
         val content = list.substringAfter('\n', "")
         if (!isSigned(content, signature)) throw IOException("The update isn't signed correctly, so I didn't use it")
@@ -58,7 +58,7 @@ class Updates(
         return update.files.map { wanted ->
             val file = File(folder, wanted.name)
             if (!matches(file, wanted)) {
-                fetch("$address/download/v${update.version}/${wanted.name}", file, wanted.size)
+                fetch("$address/${wanted.name}", file, wanted.size)
                 if (!matches(file, wanted)) {
                     file.delete()
                     throw IOException("The update didn't arrive in one piece. I'll try again later")

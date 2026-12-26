@@ -29,9 +29,9 @@ Release builds are signed when `keystore.properties` exists, with `storeFile`, `
 
 ### Updates
 
-The phone app looks for a new version among this repository's releases when it opens, at most once an hour. It downloads
+The phone app looks for a new version on this repository's `updates` branch when it opens, at most once an hour. It downloads
 the version and installs it once the app is out of sight. Android asks once whether the app may install apps. The list of
-files in a release is signed with the app's key, and the app ignores a list or a file that doesn't match.
+files there is signed with the app's key, and the app ignores a list or a file that doesn't match.
 
 To publish a version, raise `appVersion` in `gradle.properties`, build the release, then run:
 

@@ -4,14 +4,13 @@
 Usage: publish.py NOTES [--android APK] [--windows SETUP JAVA]
 
 The version is `appVersion` in gradle.properties. It needs keystore.properties for the key that signs the app,
-and the GitHub command line tool signed in to an account that can write to the repository.
+and git needs to be able to push to the repository.
 """
-import argparse, base64, hashlib, json, os, subprocess, tempfile
+import argparse, base64, hashlib, json, os, shutil, subprocess, tempfile
 from pathlib import Path
-from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
-REPOSITORY = "Premium-Slice/personal-tv-remote"
+BRANCH = "updates"
 
 
 def properties(name):
@@ -39,11 +38,8 @@ def describe(path):
     return {"name": path.name, "size": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def github(*arguments, method="GET"):
-    result = subprocess.run(["gh", "api", "-X", method, *arguments], capture_output=True, text=True)
-    if result.returncode:
-        raise SystemExit(f"GitHub refused: {result.stdout[:300]} {result.stderr[:300]}")
-    return json.loads(result.stdout) if result.stdout.strip() else None
+def git(folder, *arguments):
+    return subprocess.run(["git", "-C", str(folder), *arguments], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def main():
@@ -58,16 +54,29 @@ def main():
         parser.error("name at least one file")
     content = json.dumps({"version": version, **{kind: [describe(file) for file in files] for kind, files in kinds.items()}}).encode()
     with tempfile.TemporaryDirectory() as folder:
+        git(folder, "init", "-q")
+        git(folder, "remote", "add", "origin", git(ROOT, "remote", "get-url", "origin"))
+        for name in ("user.name", "user.email"):
+            git(folder, "config", name, git(ROOT, "config", name))
+        if git(folder, "ls-remote", "--heads", "origin", BRANCH):
+            git(folder, "fetch", "-q", "--depth", "1", "origin", BRANCH)
+            git(folder, "checkout", "-q", "-B", BRANCH, "FETCH_HEAD")
+        else:
+            git(folder, "checkout", "-q", "--orphan", BRANCH)
+        # Phones that read the list just before this still need the files of the version before.
         listing = Path(folder, "update.txt")
+        before = json.loads(listing.read_bytes().split(b"\n", 1)[1]) if listing.exists() else {}
+        keep = {file["name"] for files in before.values() if isinstance(files, list) for file in files}
+        for old in Path(folder).iterdir():
+            if old.is_file() and old.name not in keep:
+                old.unlink()
+        for file in [file for files in kinds.values() for file in files]:
+            shutil.copy(file, folder)
         listing.write_bytes(signature(content) + b"\n" + content)
-        # Apps see a release only once it is complete, so it stays a draft until every file is there.
-        draft = github(f"repos/{REPOSITORY}/releases", "-f", f"tag_name=v{version}", "-f", f"name=TV Remote {version}",
-                       "-f", f"body={wanted.notes}", "-f", "target_commitish=main", "-F", "draft=true", method="POST")
-        for file in [file for files in kinds.values() for file in files] + [listing]:
-            github(f"https://uploads.github.com/repos/{REPOSITORY}/releases/{draft['id']}/assets?name={quote(file.name)}",
-                   "-H", "Content-Type: application/octet-stream", "--input", str(file), method="POST")
-        done = github(f"repos/{REPOSITORY}/releases/{draft['id']}", "-F", "draft=false", "-f", "make_latest=true", method="PATCH")
-    print(done["html_url"])
+        git(folder, "add", "-A")
+        git(folder, "commit", "-q", "-m", f"TV Remote {version}\n\n{wanted.notes}")
+        git(folder, "push", "-q", "origin", BRANCH)
+    print(f"Version {version} is on the {BRANCH} branch")
 
 
 if __name__ == "__main__":

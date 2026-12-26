@@ -50,8 +50,8 @@ class UpdatesTest {
             update(content.toByteArray())
             Base64.getEncoder().encodeToString(sign())
         }
-        served["/latest/download/update.txt"] = "$signature\n${change(content)}".toByteArray()
-        served["/download/v$version/app.apk"] = app
+        served["/update.txt"] = "$signature\n${change(content)}".toByteArray()
+        served["/app.apk"] = app
     }
 
     @Test
@@ -80,7 +80,7 @@ class UpdatesTest {
     fun refusesChangedLists() {
         publish("2.0.0") { it.replace("2.0.0", "3.0.0") }
         assertTrue("signed" in assertFailsWith<IOException> { updates.find("1.0.0", "android") }.message!!)
-        served["/latest/download/update.txt"] = "nonsense".toByteArray()
+        served["/update.txt"] = "nonsense".toByteArray()
         assertFailsWith<IOException> { updates.find("1.0.0", "android") }
         publish("2.0.0", name = "../../evil.apk")
         assertFailsWith<IOException> { updates.find("1.0.0", "android") }
@@ -94,7 +94,7 @@ class UpdatesTest {
         publish("2.0.0")
         val update = updates.find("1.0.0", "android")!!
         for (wrong in listOf(app.copyOf().also { it[5]++ }, app.copyOf(100), app + app)) {
-            served["/download/v2.0.0/app.apk"] = wrong
+            served["/app.apk"] = wrong
             assertFailsWith<IOException> { updates.download(update, folder) }
             assertFalse(File(folder, "app.apk").exists())
         }
