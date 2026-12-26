@@ -27,6 +27,16 @@ Needs JDK 17 or later, Gradle 8.14 and the Android SDK (platform 36), with `sdk.
 Release builds are signed when `keystore.properties` exists, with `storeFile`, `storePassword` and
 `keyAlias`. An update installs over an older version only when both were signed with the same key.
 
+### Updates
+
+The phone app looks for a new version among this repository's releases when it opens, at most once an hour. It downloads
+the version and installs it once the app is out of sight. Android asks once whether the app may install apps. The list of
+files in a release is signed with the app's key, and the app ignores a list or a file that doesn't match.
+
+To publish a version, raise `appVersion` in `gradle.properties`, build the release, then run:
+
+    release/publish.py "What changed" --android path/to/TV-Remote-VERSION.apk
+
 ### Windows
 
 The installer can be built on Linux with `mingw-w64` and `nsis`. Java for Windows goes in with it, made by running

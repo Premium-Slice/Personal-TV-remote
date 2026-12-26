@@ -15,6 +15,9 @@ interface Platform {
     /** How to start sharing the screen when the app can't open the list of screens. */
     val mirrorHelp: String
 
+    /** Puts new versions in place. Null if the app can't update itself here. */
+    val installer: Installer?
+
     val microphone: Microphone
 
     /** True if the system shows a question before the first recording. */

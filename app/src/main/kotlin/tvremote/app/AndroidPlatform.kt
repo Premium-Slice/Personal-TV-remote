@@ -40,6 +40,8 @@ class AndroidPlatform(private val context: Context) : Platform {
     override val scratch get() = context.cacheDir
     override val mirrorHelp = "Open Smart View or Cast in your phone's quick settings, then pick the Cube"
 
+    override val installer = PhoneInstaller(context)
+
     override val microphone = PhoneMicrophone
     override val asksForMicrophone get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !mayRecord(context)
     override val speech = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) PhoneSpeech(context) else NoSpeech

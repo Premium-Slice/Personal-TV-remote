@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -59,6 +60,11 @@ fun App(viewModel: RemoteViewModel, openScreenPicker: () -> Boolean) {
         spoken = if (words.final) null else request
     }
     val microphone = microphoneAccess()
+    val update = viewModel.updater?.state?.collectAsStateWithLifecycle()?.value
+    LifecycleStartEffect(Unit) {
+        viewModel.updater?.appShown()
+        onStopOrDispose { viewModel.hidden(typing = request.isNotEmpty()) }
+    }
     if (state.screen == Screen.REMOTE) {
         LifecycleResumeEffect(Unit) {
             val job = lifecycleScope.launch { viewModel.watchVpn() }
@@ -102,6 +108,8 @@ fun App(viewModel: RemoteViewModel, openScreenPicker: () -> Boolean) {
             )
             Screen.REMOTE -> RemoteScreen(
                 state = state,
+                update = update,
+                onUpdate = { viewModel.updater?.install() },
                 onAction = { viewModel.run(it) },
                 onRepeat = viewModel::repeat,
                 onTyping = { open -> if (open) viewModel.startTyping() else viewModel.stopTyping() },
@@ -128,6 +136,9 @@ fun App(viewModel: RemoteViewModel, openScreenPicker: () -> Boolean) {
                 onRemoveYouTubeKey = viewModel::removeYouTubeKey,
                 onChannels = viewModel::saveChannels,
                 onDevices = { viewModel.show(Screen.SETUP) },
+                update = update,
+                onCheck = { viewModel.updater?.check() },
+                onUpdate = { viewModel.updater?.install() },
                 onClose = { viewModel.show(Screen.ASK) },
             )
             Screen.SETUP -> SetupScreen(

@@ -26,6 +26,9 @@ class DesktopPlatform(private val folder: File, lock: Lock = WindowsLock) : Plat
     override val scratch get() = folder.apply { mkdirs() }
     override val mirrorHelp = "For your phone, open Smart View or Cast. For this computer, press Windows and K. Then pick the Cube"
 
+    /** The Windows app doesn't update itself yet. */
+    override val installer = null
+
     override val microphone = LineIn
     override val asksForMicrophone = false
     override val speech = null

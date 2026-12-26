@@ -2,6 +2,7 @@ package tvremote.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -109,6 +110,8 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
         names = { appList.all.map { it.name } + Channels(channels).numbers.keys.flatMap { it.split('/') }.map(String::trim) },
     )
 
+    val updater = platform.installer?.let { Updater(viewModelScope, it, File(platform.scratch, "update")) }
+
     private val _state = MutableStateFlow(
         UiState(
             screen = if (config.isComplete) firstScreen() else Screen.SETUP,
@@ -174,6 +177,12 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
             }
         }
     }
+
+    /** An update closes the app, so it must not interrupt a command or something half done. */
+    fun hidden(typing: Boolean) = updater?.appHidden(
+        idle = _state.value.let { it.screen in listOf(Screen.REMOTE, Screen.ASK) && !it.busy && it.searchingFor == null && !it.pickScreen } &&
+            !typing && !isTyping && !dictation.state.value.listening,
+    )
 
     fun show(screen: Screen) {
         _state.update { it.copy(screen = screen, status = "", statusFailed = false) }

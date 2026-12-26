@@ -70,6 +70,9 @@ fun SettingsScreen(
     onRemoveYouTubeKey: () -> Unit,
     onChannels: (String) -> Unit,
     onDevices: () -> Unit,
+    update: UpdateState?,
+    onCheck: () -> Unit,
+    onUpdate: () -> Unit,
     onClose: () -> Unit,
 ) = Page("Settings", onClose) {
     if (gemini.connected) {
@@ -104,6 +107,14 @@ fun SettingsScreen(
         Main(if (typed.trim() == channels) "Saved" else "Save channels", typed.trim() != channels) { onChannels(typed) }
     }
     Step("Devices", "Find the Cube and hub again if they moved or were replaced.") { Secondary("Set up devices", onDevices) }
+    if (update != null) {
+        Step("Version ${update.version}", update.message ?: "New versions install by themselves when you leave the app.") {
+            when {
+                update.ready != null -> Main("Install version ${update.ready}", !update.working, onUpdate)
+                else -> Secondary("Check for updates", onCheck)
+            }
+        }
+    }
 }
 
 @Composable

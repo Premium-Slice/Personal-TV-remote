@@ -20,8 +20,9 @@ android {
         applicationId = "tvremote.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.6.4"
+        val version = property("appVersion").toString()
+        versionCode = version.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
+        versionName = version
     }
 
     signingConfigs {
