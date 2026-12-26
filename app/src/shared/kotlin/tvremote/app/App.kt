@@ -26,6 +26,8 @@ import kotlinx.coroutines.launch
 private val colors = darkColorScheme(
     primary = Color(0xFF7FD1C7),
     onPrimary = Color(0xFF00201D),
+    primaryContainer = Color(0xFF1B4A45),
+    onPrimaryContainer = Color(0xFFD3F5F0),
     background = Color(0xFF101418),
     onBackground = Color(0xFFE6EAEE),
     surface = Color(0xFF101418),

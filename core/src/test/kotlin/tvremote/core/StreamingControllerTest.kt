@@ -82,7 +82,7 @@ class StreamingControllerTest {
         listing = Listing("tm1", "Dune: Part Two", Kind.MOVIE, 2024, null, null, listOf(hbo("dune", "Dune: Part Two"), prime))
         val outcome = assertIs<Outcome.Confirmed>(controller.perform(Action.WatchTitle("dune 2")))
         assertEquals("Playing Dune: Part Two on HBO Max", outcome.message)
-        assertEquals(listOf("Prime Video", "Stremio"), outcome.choices.map { it.label })
+        assertEquals(listOf("Watch on Prime Video", "Watch on Stremio"), outcome.choices.map { it.label })
         assertEquals(Action.WatchTitle("dune 2", Kind.MOVIE, 2024, place = Place.STREMIO), outcome.choices.last().action)
         assertIs<Outcome.Sent>(controller.perform(outcome.choices.first().action))
         assertEquals(listOf("dune", "detail?gti=amzn1.dv.gti.1"), log)

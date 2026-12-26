@@ -46,6 +46,7 @@ enum class Picture {
     MENU,
     MIC,
     MUTE,
+    PLAY,
     PLAY_PAUSE,
     POWER,
     REMOTE,

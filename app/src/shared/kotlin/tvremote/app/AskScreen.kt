@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,10 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -245,8 +246,17 @@ private fun EntryRow(entry: Entry, onChoice: (Choice) -> Unit) = Column(Modifier
 /** Buttons for what else the person may have meant. */
 @Composable
 fun Choices(choices: List<Choice>, onChoice: (Choice) -> Unit, modifier: Modifier = Modifier) =
-    FlowRow(modifier, Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         for (choice in choices) {
-            OutlinedButton({ onChoice(choice) }, shape = RoundedCornerShape(16.dp)) { Text(choice.label) }
+            Button(
+                { onChoice(choice) },
+                Modifier.height(48.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer),
+                contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
+            ) {
+                Icon(painter(Picture.PLAY), null, Modifier.size(20.dp))
+                Text(choice.label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall)
+            }
         }
     }

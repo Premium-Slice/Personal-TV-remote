@@ -185,6 +185,7 @@ fun painter(picture: Picture): Painter = painterResource(
         Picture.MENU -> R.drawable.ic_menu
         Picture.MIC -> R.drawable.ic_mic
         Picture.MUTE -> R.drawable.ic_mute
+        Picture.PLAY -> R.drawable.ic_play
         Picture.PLAY_PAUSE -> R.drawable.ic_play_pause
         Picture.POWER -> R.drawable.ic_power
         Picture.REMOTE -> R.drawable.ic_remote

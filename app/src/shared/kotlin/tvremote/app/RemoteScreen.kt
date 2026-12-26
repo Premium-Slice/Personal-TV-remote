@@ -140,9 +140,13 @@ fun RemoteScreen(
             if (update?.ready != null && update.needsTap) UpdateNotice(update, onUpdate)
             state.searchingFor?.let { SearchNotice(it, onCancelSearch) }
             if (state.choices.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Text("Or try", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                    Choices(state.choices, onChoice)
+                Keys {
+                    for (choice in state.choices) {
+                        val label = if (state.choices.size == 1) choice.label else choice.label.replace("Watch on ", "Watch on\n")
+                        val colors = MaterialTheme.colorScheme
+                        val icon = if (state.choices.size < 3) Picture.PLAY else null
+                        Key(icon, choice.label, label, showLabel = true, color = colors.onPrimaryContainer, background = colors.primaryContainer) { onChoice(choice) }
+                    }
                 }
             }
             state.vpnStop?.let { VpnNotice(state.vpn, onRunAgain, onDismissVpn) }

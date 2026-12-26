@@ -418,7 +418,7 @@ class Controller(
         val note = problem ?: if (wanted.place != null && wanted.place != place) "I didn't find it on ${wanted.place.label}. " else ""
         if (listing == null || place == null) return stremio { note + openTitle(wanted.copy(place = null)) }
         val exact = wanted.copy(kind = listing.kind, year = listing.year)
-        val choices = (places + Place.STREMIO).filter { it != place }.map { Choice(it.label, exact.copy(place = it)) }
+        val choices = (places + Place.STREMIO).filter { it != place }.map { Choice("Watch on ${it.label}", exact.copy(place = it)) }
         return openListing(listing, sources.filter { it.place == place }, note, choices)
     }
 
