@@ -1,0 +1,416 @@
+CNN Headlines	6367	CNN
+ABC Phoenix News (KNXV)		ABC; ABC Phoenix; ABC 15; KNXV
+ABC News Live		ABC News; National ABC; ABC Headlines
+NBC News Now	6376	NBC News; National NBC; NBC Headlines
+CBS News 24/7		CBS News; National CBS; CBS Headlines
+Live NOW by FOX		LiveNOW; LiveNOW from FOX; National FOX; FOX Headlines
+CBS Phoenix News		CBS; CBS Phoenix; CBS 5; KPHO
+FOX 10 Phoenix US	7382	FOX; FOX 10; FOX Phoenix; FOX 10 Phoenix; KSAZ
+BBC News
+Reuters 60
+WeatherNation
+TMZ
+MrBeast
+Scripps News
+NBC Phoenix News (12News)	7381	NBC; NBC Phoenix; 12 News; KPNX; NBC 12
+The Hill TV
+Bloomberg TV+		Bloomberg; Bloomberg TV
+Shark Tank
+CBC News
+60 Minutes
+SNL Vault
+Ben Azelart
+GB News
+Sky News
+AccuWeather NOW		AccuWeather
+CNN XPress
+Judy Justice
+Sweet Escapes
+20/20
+Newsmax 2
+Inside Edition
+Ancient Aliens
+Judge Judy
+SPACE LIVE
+Rings of Power
+Telemundo Suroeste		Telemundo
+Noticias Telemundo Ahora
+NFL
+Today All Day
+Vevo Holiday
+MadTV
+Life Below Zero
+Arizona PBS (PBS KAET)		PBS; Arizona PBS; KAET
+Movie Hub: Action
+Universal Movies
+ET
+Movie Hub
+Family Feud
+Don Lemon Channel
+Beach Day
+Martha Stewart Channel
+Judge & Jury
+Yahoo Finance Live		Yahoo Finance
+Live PD Presents
+OAN Plus
+Great British Baking
+Portlandia
+Moviesphere
+Live PD Greatest Shifts
+SANEtv
+Hells Kitchen / KN
+The Daily Wire TV
+ONE Championship TV
+AMAZON MOVIES
+SportsGrid
+Bass Fishing Productions
+Noticias Univision 24/7		Univision Noticias
+TYT Network
+The Asylum Movie Channel
+E! Keeping Up
+Scares by Shudder
+CNN Originals
+PrestonPlayz
+Dateline 24/7
+Dance Moms
+AMC Thrillers
+Fear Zone
+NHL Channel
+OUTFLIX MOVIES
+IShowSpeed
+NASA+
+ScreamboxTV
+Batman
+XITE Hits
+Hallmark Movies & More
+FilmRise Free Movies
+Warner Bros. TV- How To
+No Reservations
+Tales from the Crypt
+Space & Beyond
+Penn and Teller: Fool Us
+At the Movies
+Universal Crime
+Al Jazeera English
+ION
+Law & Order
+Pawn Stars Plus
+Hi-YAH!
+Welcome Home
+Bizarre Foods
+Pokémon
+Ssundee
+I Shouldn't Be Alive
+PBS Antiques Roadshow
+CBS Sports HQ		CBS Sports
+NBC Comedy Vault
+Amazon Live
+OuterSphere
+50 Cent Action
+Vevo Pop
+Botched
+Bloomberg Originals
+Food Net. Home Cooking
+Miramax Movie Channel
+Fail Army Stream
+Christmas Plus
+America's Test Kitchen
+Chef vs. Chef
+Graham Norton Show
+UnXplained Zone
+The Bulwark Channel
+Americas Funniest Videos
+MeidasTouch Network
+Chaos on Cam By A&E
+Jesse James West
+American Pickers Plus
+Super Mario
+EYstreem
+Wicked Tuna
+Tiny House Nation
+Horror by ALTER
+Meateater
+Storage Wars
+Places & Spaces
+Zona TUDN
+Stories by AMC
+Alfred Hitchcock Presents
+Lionsgate Holiday Collection
+Telemundo al Dia
+NBC Sports NOW		NBC Sports
+Whose Line Is It Anyway
+UFC
+Hot Ones
+HerSphere
+National Lampoon
+Universal Monsters
+Million Dollar House Hunt
+Let's Make a Deal
+FloHockey 24/7
+Price is Right Drew Carey
+Mystery Science Theater3k
+Mysterious Worlds
+Rustic Retreats
+America's Got Talent
+Cook's Country
+Grand Designs
+Real America's Voice
+The Outer Limits
+Electric Now
+Classic Doctor Who
+CNBC Ambition
+Cinevault
+The Royalty Family
+Spizee & Dental Digest
+Dr. Phil ENVOY
+Pickleballtv
+Forensic Files
+Court TV
+Lionsgate Network
+Willow Sports
+Stargate
+NBA
+American Crimes
+PBS KIDS
+Unspeakable
+CBS Sports Golazo Network
+MGM Presents
+Scripps Sports
+Wipeout
+MGM Presents: Horror
+Great American Rom Coms
+ION Plus
+Midsomer Murders
+A&E Alaska State Troopers
+Swerve Sports
+FIFA +
+Alien Nation by DUST
+Stadium
+Antiques Roadshow UK
+BBC Earth
+General Hospital
+On Patrol: Live
+Naturescape
+Best of Bobby Flay
+Angel
+Salem News Channel
+SWAC TV
+Aphmau TV
+Project Runway
+The Carol Burnett Show
+The World of Love Island
+Joel Osteen Channel
+MGM Presents: Action
+National Geographic Travel
+The Grand Tour
+Mecum TV
+48 Hours
+PBS Travel
+Law By Mike
+Aqui Y Ahora
+Scrubs
+Movie Hub: Romance
+Snapped
+To Catch A Smuggler
+Delicious Eats
+Weeds and Nurse Jackie
+AH Family Handyman
+Fluffy TV
+Judge Faith
+Paranormal Files
+Little House on the Prairie
+Jamie Oliver
+Tyler Blanchard
+Preston & Brianna
+Bewitched
+PureFlix TV
+Law & Crime
+Acorn TV Mysteries
+BBC Comedy
+The Marvelous Mrs. Maisel
+Xena Warrior Princess
+MGM Presents: Westerns
+Bargain Hunt
+Poker Go
+Classic Cinema
+ZenLIFE by Stingray
+Tastemade
+EarthXtra
+All-Out Alaska
+Horror Stories
+Holidayscapes
+Britbox Mysteries
+Black-ish
+Telemundo Deportes Ahora
+Home Crashers
+Arrested Development
+XITE 90s Throwback
+Mythbusters
+Deal Zone
+XITE Lo-Fi & Focus
+El Rey Rebel
+Always Christmas
+Big 12 Studios
+Real Housewives Vault
+Always Funny
+PBS Food
+Localish
+Anime x HIDIVE
+Come Dine With Me
+Locked Up Abroad
+Dr. Phil
+IFC Films Picks
+World Poker Tour
+Survive or Die
+I Was Haunted
+XITE 60s & 70s Groove
+Fresh Off the Boat
+Leverage
+Home.Made.Nation
+Unique Lives
+Hong Kong Fight Club
+XITE Country Today
+Johnny Carson TV
+Ryan Trahan
+Oxygen True Crime
+Lidia's Kitchen
+FloSports Channel
+Home Improvement
+The Pet Collective
+Bad Girls Club
+HE-MAN & MASTERS OF UNI..
+CandyJar
+HauntTV
+PGA TOUR
+American Ninja Warrior
+The Walking Dead Universe
+JAIL
+Slightly Off IFC
+Medical Incredible
+PBS Documentaries
+Monsters Are Real
+ION Mystery
+Property Brothers
+5-Minute Crafts
+It's Anime
+Hit Sitcoms
+Gardening With Monty Don
+Elevation Church Network
+Mythical 24/7
+Fubo Sports Network
+Kallmekris
+Caso Cerrado
+Iron Chef
+QVC2
+VICE
+XITE 80s Flashback
+Say Yes to the Dress
+Scandal Channel
+Paranormal Chronicles
+XITE Happy Holidays
+Modern Marvels
+CINEVAULT Westerns
+The Addams Family
+Crunchyroll
+RiffTrax
+The Conners
+F1 TV
+Monster Jam
+Jesser
+All Reality WE tv
+LOL Network
+FilmRise Westerns
+Pink Panther
+Transformers
+Vevo '80s
+I (Almost) Got Away With
+PBS Drama
+Mr Bean Animated
+Nat Geo Predators
+SI TV
+Match Game / Press Luck
+The Osbournes
+Sonic
+The Dog Whisperer
+The Apprentice
+HSN
+Great British Menu
+Living with Evil
+Curb Appeal
+PBS Ken Burns
+Lifetime Movie Favorites
+The First 48 by A&E
+Rookie Blue
+Isn't It Romantic
+Cheaters
+Top Gear
+PFL
+Bravo Vault
+Champions League Goals
+Smarter Than A 5th Grader
+Prime Video Kids Sandbox
+Caylus
+Unbeaten
+Saved by the Bell
+Judge Nosey
+Extreme Living
+LazarBeam
+TBN
+Danny Duncan
+Universal Westerns
+History Untold
+Kim's Convenience
+According to Jim
+Perform
+Prime Video Kids Tree Fort
+Waypoint TV
+Curiosity Now
+Murder, She Wrote
+GLORY Kickboxing
+Las Vegas
+The Dick Van Dyke Show
+BBC Adventure
+The Virginian
+BBC Drama Classics
+Telemundo Puerto Rico
+Million Dollar Listing
+The Bob Ross Channel
+Vevo Hip-Hop
+Reelz Channel
+The Rifleman
+Game & Fish TV
+Dinos 24/7
+The Dead Files
+Red Bull
+The Repair Shop
+Duck Dynasty
+Matched Married Meet
+Corner Gas
+Chip & Jo: Just Like Home
+Vikings
+Triton Poker
+Love Kills
+Cinevault Classics
+Animation+
+Dungeons & Dragons
+Celine Dept
+Jorge Ramos
+Real Disaster Channel
+Extreme Expeditions
+BBC Drama
+Silent Witness/New Tricks
+Beyond Belief
+XITE EDM
+Travel and Adventure
+Estrella News
+Laff More
+Love After Lockup We TV
+In Touch +
+Wanted: Dead or Alive
+Yahoo! Sports Network
+Price Is Right Barker Era
+XITE R&B Feels
+ESPN Ocho		ESPN 8; The Ocho
+Vevo R&B
+Tribunal Justice
+XITE Rock On
