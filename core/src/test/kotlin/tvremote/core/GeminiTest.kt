@@ -228,4 +228,23 @@ class GeminiTest {
         answer = ""
         assertTrue("limit" in assertFailsWith<IOException> { gemini.plan("x", Channels()) }.message!!)
     }
+
+    @Test
+    fun readsPlacesVersionsAndStreams() {
+        steps(
+            """{"action":"watch_title","text":"Dune: Part Two","kind":"movie","place":"hbo_max","year":2024}""",
+            """{"action":"watch_title","text":"Dune: Part Two","kind":"movie","place":"any","year":2024}""",
+            """{"action":"other_version","text":"without ASL"}""",
+            """{"action":"other_version","text":""}""",
+            """{"action":"new_stream","text":"smaller"}""",
+            """{"action":"new_stream","text":"any"}""",
+        )
+        val title = Action.WatchTitle("Dune: Part Two", Kind.MOVIE, 2024)
+        val expected = listOf(
+            title.copy(place = Place.HBO_MAX), title, Action.OtherVersion(without = "ASL"), Action.OtherVersion(),
+            Action.NewStream(StreamWish.SMALLER), Action.NewStream(),
+        )
+        assertEquals(expected, gemini.plan("x", Channels("")).steps)
+        assertTrue("pick_stream" !in sent, "only the app's own buttons can pick a stream")
+    }
 }

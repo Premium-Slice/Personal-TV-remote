@@ -68,6 +68,30 @@ class CubeShellTest {
     }
 
     @Test
+    fun opensOnlyLinksOfTheServices() {
+        shell.openLink(Source(Place.NETFLIX, "https://www.netflix.com/watch/80077369?source=30"))
+        assertEquals(
+            "am start -a android.intent.action.VIEW -d 'https://www.netflix.com/watch/80077369?source=30' " +
+                "-f 0x10808000 -e source 30 -e amzn_deeplink_data 80077369 com.netflix.ninja",
+            cube.commands.single(),
+        )
+        shell.openLink(Source(Place.HBO_MAX, "https://play.hbomax.com/video/watch/053f7f7a-bcc6"))
+        assertEquals("am start -a android.intent.action.VIEW -d 'https://play.hbomax.com/video/watch/053f7f7a-bcc6' com.hbo.hbonow", cube.commands.last())
+        for (link in listOf("https://play.hbomax.com/a'; reboot '", "https://evil.example/a", "https://play.hbomax.com/\$(id)", "http://www.netflix.com/watch/1")) {
+            assertFailsWith<IllegalArgumentException> { shell.openLink(Source(Place.HBO_MAX, link)) }
+        }
+        assertEquals(2, cube.commands.size)
+    }
+
+    @Test
+    fun readsTheScreen() {
+        val screen = """<node text="Dune &amp; more&#10;&#128190; 3 GB" bounds="[10,20][110,60]" focused="false" /><node text="" bounds="[0,10][200,70]" focused="true" /><node text="" bounds="[0,0][9,9]" focused="false" />"""
+        val (label, highlight) = CubeShell.parseScreen(screen)
+        assertEquals("Dune & more\n\uD83D\uDCBE 3 GB", label.text)
+        assertTrue(highlight.highlighted && highlight.covers(label))
+    }
+
+    @Test
     fun searchTextCannotReachTheShell() {
         shell.searchStremio("it's; reboot \$(id) `x` & \"y\" *")
         val command = cube.commands.single()

@@ -40,7 +40,7 @@ class CubeKey(val privateKey: ByteArray, val publicKey: ByteArray) {
  * operations, and the only free text (a search) is URL-encoded before it reaches the shell.
  */
 class CubeShell(private val host: String, private val key: CubeKey, private val port: Int = 5555) :
-    CubeApps, CubeGuide, AutoCloseable {
+    CubeApps, CubeGuide, CubeScreen, AutoCloseable {
     private var connection: Dadb? = null
 
     /**
@@ -101,10 +101,26 @@ class CubeShell(private val host: String, private val key: CubeKey, private val 
     override fun openVideo(id: String, start: Int?) =
         view("https://www.youtube.com/watch?v=${encode(id)}" + if (start == null) "" else "&t=$start", smartTube(), "SmartTube")
 
-    override fun playback(): Playback? {
-        val name = smartTube()
-        if (appInFront() != name) return null
-        return parsePlayback(run("cat /proc/uptime; dumpsys media_session"), name)
+    override fun playback(): Playback? = nowPlaying()?.takeIf { it.app == smartTube() }?.playback
+
+    override fun nowPlaying(): NowPlaying? {
+        val name = appInFront() ?: return null
+        return NowPlaying(name, parsePlayback(run("cat /proc/uptime; dumpsys media_session"), name))
+    }
+
+    override fun openLink(source: Source) {
+        require(source.link.matches(LINK))
+        // Netflix ignores the title in a link unless it is told that the link came from outside.
+        val number = NETFLIX.find(source.link)?.groupValues?.get(1)
+        val extras = if (number == null) "" else "-f 0x10808000 -e source 30 -e amzn_deeplink_data $number "
+        view(source.link, extras + source.place.app, source.place.label)
+    }
+
+    override fun readScreen(): List<ScreenItem> = parseScreen(run("uiautomator dump $SCREEN >/dev/null; cat $SCREEN; rm -f $SCREEN"))
+
+    override fun move(direction: Direction, times: Int) {
+        require(times in 1..MAX_ROWS)
+        run("input keyevent" + " KEYCODE_DPAD_$direction".repeat(times))
     }
 
     override fun openVideoChannel(path: String) =
@@ -241,6 +257,8 @@ class CubeShell(private val host: String, private val key: CubeKey, private val 
         private const val MIRRORING = "com.amazon.cast.sink/.DisplayMirroringSinkActivity"
         private const val MAX_ROWS = 500
         private const val SCREEN = "/sdcard/tvremote.xml"
+        private val LINK = Regex("""https://(play\.hbomax\.com|www\.netflix\.com|app\.primevideo\.com)/[\w./?=-]+""")
+        private val NETFLIX = Regex("""netflix\.com/\w+/(\d+)""")
         private val CHANNEL = Regex("""android\.media\.tv/channel/(\d{1,9})""")
         private val NODE = Regex("<node [^>]*>")
         private val ATTRIBUTE = Regex("""([\w-]+)="([^"]*)"""")
@@ -259,6 +277,14 @@ class CubeShell(private val host: String, private val key: CubeKey, private val 
             }.sortedBy { it.first }.toList()
             return GuideView(rows.map { it.second }, rows.indexOfFirst { it.third }.takeIf { it >= 0 })
         }
+
+        internal fun parseScreen(screen: String): List<ScreenItem> = NODE.findAll(screen).mapNotNull { node ->
+            val values = ATTRIBUTE.findAll(node.value).associate { it.groupValues[1] to it.groupValues[2] }
+            val text = unescape(values["text"].orEmpty().ifEmpty { values["content-desc"].orEmpty() }).trim()
+            val (left, top, right, bottom) = BOUNDS.matchEntire(values["bounds"].orEmpty())?.destructured ?: return@mapNotNull null
+            val highlighted = values["focused"] == "true"
+            if (text.isEmpty() && !highlighted) null else ScreenItem(text, left.toInt(), top.toInt(), right.toInt(), bottom.toInt(), highlighted)
+        }.toList()
 
         private fun unescape(text: String) = ESCAPE.replace(text) { match ->
             when (val code = match.groupValues[1]) {

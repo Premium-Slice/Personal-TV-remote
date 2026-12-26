@@ -19,6 +19,7 @@ import tvremote.core.Action
 import tvremote.core.AppList
 import tvremote.core.Broadlink
 import tvremote.core.Channels
+import tvremote.core.Choice
 import tvremote.core.Controller
 import tvremote.core.Conversation
 import tvremote.core.CubeChannels
@@ -42,7 +43,13 @@ enum class Watching { FIRE_TV, LIVE_TV, HDMI_3 }
 /** A Fire TV found on the network. The name is known only if it was paired before. */
 data class FoundCube(val host: String, val name: String?)
 
-data class Entry(val id: Long, val command: String, val reply: String?, val failed: Boolean = false)
+data class Entry(
+    val id: Long,
+    val command: String,
+    val reply: String?,
+    val failed: Boolean = false,
+    val choices: List<Choice> = emptyList(),
+)
 
 enum class SetupStep { FIND, CHOOSE_CUBE, PIN, APPROVE, HUB, DONE }
 
@@ -67,6 +74,8 @@ data class UiState(
     val status: String = "",
     val statusFailed: Boolean = false,
     val busy: Boolean = false,
+    /** Other places for the title that was just opened. They leave the remote after a while. */
+    val choices: List<Choice> = emptyList(),
     /** The channel that the Cube's guide is being searched for. */
     val searchingFor: String? = null,
     /** True when the phone should ask which screen to mirror to. */
@@ -163,6 +172,7 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
             newButtons,
             newShell,
             videos = videos,
+            screen = newShell,
             guide = newShell,
             cubeChannels = cubeChannels,
             appList = appList,
@@ -206,6 +216,15 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
         handle(retry?.request ?: text, id, key, answers)
     }
 
+    /** Runs one of the buttons under a reply. It needs no AI. */
+    fun choose(choice: Choice) {
+        val id = nextEntry++
+        add(Entry(id, choice.label, null))
+        val steps = listOf(choice.action)
+        conversation.add(choice.label, steps)
+        run(steps, id)
+    }
+
     private fun handle(text: String, id: Long, key: String?, isAnswer: Boolean) {
         val channels = Channels(channels)
         val known = if (isAnswer) emptyList() else Phrases.parseAll(text, channels, cubeChannels, appList)
@@ -245,10 +264,12 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
         val controller = controller ?: return show(Screen.SETUP)
         viewModelScope.launch {
             val replies = listOfNotNull(note).toMutableList()
+            var toRead = false
             for ((index, action) in steps.withIndex()) {
                 // The TV misses commands while it is still changing its input.
                 if (index > 0 && steps[index - 1].watching != null) delay(AFTER_SWITCH_MILLIS)
                 val outcome = perform(controller, action)
+                if (outcome is Outcome.Told) toRead = true
                 val stopped = outcome is Outcome.Failed || outcome is Outcome.VpnNotOn || outcome == Outcome.Cancelled
                 report(outcome, entry, replies, failed = stopped && outcome != Outcome.Cancelled)
                 if (outcome is Outcome.VpnNotOn) showIpvanish(outcome, VpnStop(steps.drop(index), entry), controller)
@@ -257,7 +278,7 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
                     return@launch
                 }
             }
-            if (entry != null) openRemote(entry)
+            if (entry != null && !toRead) openRemote(entry)
         }
     }
 
@@ -271,7 +292,7 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
         // A new request replaces a search that is still going.
         if (!action.isPress) controller.cancelSearch()
         action.watching?.let { watching -> _state.update { it.copy(watching = watching) } }
-        if (!action.isPress) _state.update { it.copy(busy = true, status = action.progress, statusFailed = false) }
+        if (!action.isPress) _state.update { it.copy(busy = true, status = action.progress, statusFailed = false, choices = emptyList()) }
         val outcome = lock.withLock { withContext(Dispatchers.IO) { controller.perform(action) } }
         if (!action.isPress) _state.update { it.copy(busy = false) }
         if (action == Action.MirrorPhone && outcome is Outcome.Sent) _state.update { it.copy(pickScreen = true) }
@@ -318,15 +339,22 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
     /** Shows the latest message on the remote, and every step's message in the chat. */
     private fun report(outcome: Outcome, entry: Long?, replies: MutableList<String> = mutableListOf(), failed: Boolean) {
         val message = outcome.text
+        val choices = outcome.choices
         replies += message
         _state.update { state ->
             state.copy(
                 status = message,
                 statusFailed = failed,
+                choices = choices.ifEmpty { state.choices },
                 entries = state.entries.map {
-                    if (it.id == entry) it.copy(reply = replies.joinToString("\n"), failed = failed) else it
+                    if (it.id == entry) it.copy(reply = replies.joinToString("\n"), failed = failed, choices = choices.ifEmpty { it.choices }) else it
                 },
             )
+        }
+        if (choices.isEmpty()) return
+        viewModelScope.launch {
+            delay(CHOICES_MILLIS)
+            _state.update { if (it.choices === choices) it.copy(choices = emptyList()) else it }
         }
     }
 
@@ -587,7 +615,12 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
             is Action.EnterChannel -> "Entering $channel…"
             is Action.WatchCubeChannel, Action.WrongCubeChannel -> "Opening the channel on the Cube…"
             is Action.WatchChannel -> "Going to channel $channel…"
-            Action.WatchStremio, is Action.WatchTitle, is Action.SearchStremio -> "Opening Stremio…"
+            is Action.WatchTitle -> if (place == null) "Finding where to watch $title…" else "Opening ${place!!.label}…"
+            is Action.OtherVersion -> "Looking for another version…"
+            is Action.NewStream -> "Reading the list of streams… This can take half a minute."
+            is Action.PickStream -> "Starting that stream…"
+            Action.WhatsPlaying -> "Checking what's playing…"
+            Action.WatchStremio, is Action.SearchStremio -> "Opening Stremio…"
             Action.OpenSmartTube, is Action.SearchSmartTube, is Action.PlayVideo, is Action.OpenVideoChannel,
             is Action.WatchLiveStream -> "Opening YouTube…"
             is Action.GoToTime, is Action.SkipTime -> "Checking what's playing…"
@@ -600,6 +633,7 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
         }
 
     private companion object {
+        const val CHOICES_MILLIS = 90_000L
         const val VPN_FAST_CHECKS = 12
         const val VPN_FAST_MILLIS = 5_000L
         const val VPN_SLOW_MILLIS = 30_000L
@@ -616,17 +650,26 @@ internal val Action.watching
     get() = when (this) {
         Action.WatchLiveTv, is Action.WatchChannel -> Watching.LIVE_TV
         Action.WatchHdmi3 -> Watching.HDMI_3
-        Action.PowerOn, Action.WatchFireTv, Action.WatchStremio, is Action.WatchTitle, is Action.SearchStremio,
+        Action.PowerOn, Action.WatchFireTv, Action.WatchStremio, is Action.WatchTitle, is Action.SearchStremio, is Action.NewStream,
         Action.OpenSmartTube, is Action.SearchSmartTube, is Action.PlayVideo, is Action.OpenVideoChannel,
         is Action.WatchLiveStream, is Action.WatchCubeChannel, Action.WrongCubeChannel,
         is Action.OpenApp, Action.MirrorPhone, Action.OpenIpvanish -> Watching.FIRE_TV
         else -> null
     }
 
+internal val Outcome.choices
+    get() = when (this) {
+        is Outcome.Confirmed -> choices
+        is Outcome.Sent -> choices
+        is Outcome.Told -> choices
+        else -> emptyList()
+    }
+
 internal val Outcome.text
     get() = when (this) {
         is Outcome.Confirmed -> message
         is Outcome.Sent -> message
+        is Outcome.Told -> message
         is Outcome.Failed -> message
         Outcome.Cancelled -> "Stopped looking for that channel"
         is Outcome.VpnNotOn -> if (state == VpnState.OFF) "IPVanish not connected!" else "I couldn't check IPVanish"

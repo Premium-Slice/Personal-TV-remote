@@ -45,14 +45,25 @@ sealed interface Action {
     data object WrongCubeChannel : Action
     data object WatchStremio : Action
 
-    /** Opens a show or movie on its own page. An episode opens when both numbers are given. */
+    /** Opens a show or movie, or an episode of it, at [place]. Without one, the first streaming service that has it is used. */
     data class WatchTitle(
         val title: String,
         val kind: Kind? = null,
         val year: Int? = null,
         val season: Int? = null,
         val episode: Int? = null,
+        val place: Place? = null,
     ) : Action
+
+    /** Opens the same episode or movie in another version, with or without something that its title mentions, such as ASL. */
+    data class OtherVersion(val without: String? = null, val with: String? = null) : Action
+
+    /** Plays another stream of what Stremio is showing. */
+    data class NewStream(val wish: StreamWish = StreamWish.ANY) : Action
+
+    /** Opens a stream from the list that was read last. */
+    data class PickStream(val text: String) : Action
+    data object WhatsPlaying : Action
     data class SearchStremio(val title: String) : Action
     data object OpenSmartTube : Action
     data class SearchSmartTube(val query: String) : Action
@@ -152,6 +163,10 @@ object Phrases {
     private val stopMirror = Regex(
         """^(?:(?:stop|end|quit|cancel|close|turn off) (?:(?:phone |screen ?)?(?:mirroring|casting|sharing)(?: (?:phone|screen|phone screen))?|showing (?:phone|screen|phone screen)|smart view)|disconnect(?: (?:phone|screen|phone screen|mirroring|smart view))?)(?: (?:on|from) (?:tv|screen|cube|fire ?tv|fire ?stick))?$""",
     )
+    private val newStream = Regex(
+        """^(?:(?:find|get|try|pick|play|use|give|choose|switch|open|show)(?: me)? )?(?:new|another|different|other|better|smaller|next) (?:stream|source|link|stream source)$""",
+    )
+    private val onService = Regex("""^(?:watch|play|put on|open) (.+?) (?:on|in) (hbo max|hbo|max|netflix|prime video|amazon prime|prime|stremio)$""")
     private val app = Regex("""^(?:(?:open|launch|start|run|use|go to|switch to|watch|play|put on|pull up) )?(?:up )?(?:the )?(.+?)(?: app)?(?: (?:on|in) (?:the |my )?(?:fire ?stick|fire ?tv|cube|tv))?$""")
     private val channel = Regex(
         """^(?:(?:go|switch|change|turn|tune|watch|put on|open)\s+)?(?:live tv\s+)?channel\s+(\d{1,4})(?:\s*(?:-|\.|\bdash\b|\bpoint\b|\bdot\b|\s)\s*(\d{1,3}))?$""",
@@ -207,6 +222,9 @@ object Phrases {
         volume(text)?.let { return it }
         if (stopMirror.matches(text)) return Action.StopMirroring
         if (mirror.matches(text)) return Action.MirrorPhone
+        if (newStream.matches(text)) {
+            return Action.NewStream(if ("smaller" in text) StreamWish.SMALLER else if ("better" in text) StreamWish.SHARPER else StreamWish.ANY)
+        }
         channel.find(text)?.let { match ->
             return Action.WatchChannel(match.groupValues.drop(1).filter(String::isNotEmpty).joinToString("-"))
         }
@@ -217,6 +235,7 @@ object Phrases {
         liveStream(polite, channels, cube)?.let { return it }
         cubeChannel(polite, cube)?.let { return it }
         channels.find(text.replace(watchWords, ""))?.let { return Action.WatchChannel(it) }
+        onService.find(polite)?.destructured?.let { (name, service) -> return title(name).copy(place = place(service)) }
         videoSearch.firstNotNullOfOrNull { it.find(polite) }?.let { return Action.SearchSmartTube(it.groupValues[1]) }
         videoChannel.firstNotNullOfOrNull { it.find(polite) }?.let { return Action.OpenVideoChannel(it.groupValues[1]) }
         video.find(polite)?.let { return Action.PlayVideo(it.groupValues[1]) }
@@ -261,7 +280,14 @@ object Phrases {
         return parts.fold(0) { total, part -> total * 60 + part }.takeIf { it <= Action.MAX_SECONDS }
     }
 
-    private fun title(text: String): Action {
+    private fun place(name: String) = when (name) {
+        "netflix" -> Place.NETFLIX
+        "stremio" -> Place.STREMIO
+        "hbo max", "hbo", "max" -> Place.HBO_MAX
+        else -> Place.PRIME_VIDEO
+    }
+
+    private fun title(text: String): Action.WatchTitle {
         val (title, season, number) = episode.find(text)?.destructured ?: return Action.WatchTitle(text)
         return Action.WatchTitle(title, Kind.SERIES, season = season.toInt(), episode = number.toIntOrNull())
     }
@@ -285,6 +311,8 @@ object Phrases {
         "guide", "open guide", "show guide", "tv guide" -> Action.Press(Button.GUIDE)
         "channel list", "channels", "show channels" -> Action.Press(Button.CHANNEL_LIST)
         "live channels", "fire tv live channels", "prime live channels" -> Action.Press(Button.FIRE_TV_LIVE)
+        "what's playing", "what is playing", "whats playing", "what's this", "what is this", "what's on", "what is on",
+        "what's on tv", "what am i watching" -> Action.WhatsPlaying
         "wrong channel", "that's wrong channel", "that is wrong channel", "it's wrong channel" -> Action.WrongCubeChannel
         "tv home", "tv menu", "open tv menu" -> Action.Press(Button.TV_HOME)
         "ipvanish", "open ipvanish", "vpn", "open vpn", "start ipvanish", "launch ipvanish" -> Action.OpenIpvanish

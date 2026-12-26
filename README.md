@@ -15,7 +15,11 @@ How each command travels:
 | Opening Stremio and IPVanish, VPN state, sleep | ADB on the Cube (port 5555, approved on the TV) |
 | TV power and HDMI input | Infrared from the Broadlink RM4 Pro (UDP port 80) |
 
-Everything stays on the home network.
+These commands stay on the home network. Titles are looked up in JustWatch's and Stremio's public catalogs, and requests in the
+person's own words go to Gemini if they added a key.
+
+A title opens in the first streaming service on the Cube that includes it, and in Stremio if none does. JustWatch's address is
+unofficial and can change. If it doesn't answer, titles open in Stremio.
 
 ## Build
 

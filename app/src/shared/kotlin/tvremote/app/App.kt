@@ -91,6 +91,7 @@ fun App(viewModel: RemoteViewModel, openScreenPicker: () -> Boolean) {
                 searchingFor = state.searchingFor,
                 onCancelSearch = viewModel::cancelSearch,
                 onAsk = viewModel::ask,
+                onChoice = viewModel::choose,
                 voice = voice,
                 onTalk = {
                     if (microphone.allowed) {
@@ -119,6 +120,7 @@ fun App(viewModel: RemoteViewModel, openScreenPicker: () -> Boolean) {
                 onRunAgain = viewModel::runAgain,
                 onDismissVpn = viewModel::dismissVpnStop,
                 onCancelSearch = viewModel::cancelSearch,
+                onChoice = viewModel::choose,
                 onClose = { viewModel.show(Screen.ASK) },
             )
             Screen.GEMINI -> GeminiScreen(state.gemini, viewModel::saveGeminiKey, viewModel::skipGemini)

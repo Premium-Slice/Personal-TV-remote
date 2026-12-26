@@ -67,6 +67,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tvremote.core.Action
 import tvremote.core.Button
+import tvremote.core.Choice
 import tvremote.core.VpnState
 
 private val keyShape = RoundedCornerShape(16.dp)
@@ -111,6 +112,7 @@ fun RemoteScreen(
     onRunAgain: () -> Unit,
     onDismissVpn: () -> Unit,
     onCancelSearch: () -> Unit,
+    onChoice: (Choice) -> Unit,
     onClose: () -> Unit,
 ) {
     var panel by rememberSaveable { mutableStateOf(Panel.NONE) }
@@ -137,6 +139,12 @@ fun RemoteScreen(
             }
             if (update?.ready != null && update.needsTap) UpdateNotice(update, onUpdate)
             state.searchingFor?.let { SearchNotice(it, onCancelSearch) }
+            if (state.choices.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Text("Or try", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    Choices(state.choices, onChoice)
+                }
+            }
             state.vpnStop?.let { VpnNotice(state.vpn, onRunAgain, onDismissVpn) }
             Keys {
                 Key(Picture.POWER, "Power On", showLabel = true) { onAction(Action.PowerOn) }
@@ -218,7 +226,6 @@ private fun ChatCorner(onClick: () -> Unit) = Row(
     }
 }
 
-/** Stays above the remote, so that the keys below can connect IPVanish. */
 /** Shows only when the update can't go in by itself. */
 @Composable
 private fun UpdateNotice(update: UpdateState, onUpdate: () -> Unit) = Row(
@@ -229,6 +236,7 @@ private fun UpdateNotice(update: UpdateState, onUpdate: () -> Unit) = Row(
     TextButton(onUpdate, enabled = !update.working) { Text("Install") }
 }
 
+/** Stays above the remote, so that the keys below can connect IPVanish. */
 @Composable
 private fun VpnNotice(vpn: VpnState, onRunAgain: () -> Unit, onDismiss: () -> Unit) {
     val color = if (vpn == VpnState.ON) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error

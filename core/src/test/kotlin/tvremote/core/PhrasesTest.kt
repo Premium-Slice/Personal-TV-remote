@@ -26,7 +26,8 @@ class PhrasesTest {
     @Test
     fun search() {
         check(Action.SearchStremio("interstellar"), "Search for Interstellar", "find interstellar on Stremio")
-        check(Action.WatchTitle("interstellar"), "play interstellar", "please watch Interstellar on stremio")
+        check(Action.WatchTitle("interstellar"), "play interstellar")
+        check(Action.WatchTitle("interstellar", place = Place.STREMIO), "please watch Interstellar on stremio")
         check(Action.WatchTitle("the good place"), "watch The Good Place")
         check(Action.WatchTitle("home alone"), "play Home Alone")
         check(Action.WatchTitle("the office", Kind.SERIES, season = 2, episode = 3), "watch the office season 2 episode 3")
@@ -196,5 +197,14 @@ class PhrasesTest {
         assertEquals(Action.PlayPause, Phrases.parse("stop"))
         assertEquals(Action.PowerOff, Phrases.parse("turn off the tv"))
         assertEquals(Action.WatchTitle("mirror mirror"), Phrases.parse("watch mirror mirror"))
+    }
+
+    @Test
+    fun streams() {
+        for (text in listOf("Try different stream", "Try different stream source", "Find a new stream", "another stream")) check(Action.NewStream(), text)
+        check(Action.NewStream(StreamWish.SMALLER), "find a smaller stream")
+        check(Action.WhatsPlaying, "what's playing?")
+        check(Action.WatchTitle("the crown", place = Place.NETFLIX), "watch the crown on netflix")
+        check(Action.WatchTitle("dune part two", place = Place.HBO_MAX), "play dune part two on hbo")
     }
 }

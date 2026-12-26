@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import tvremote.core.Choice
 
 @Composable
 fun AskScreen(
@@ -56,6 +59,7 @@ fun AskScreen(
     onTalk: () -> Unit,
     onTalked: () -> Unit,
     onCancelSearch: () -> Unit,
+    onChoice: (Choice) -> Unit,
     onRemote: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -88,7 +92,7 @@ fun AskScreen(
                 reverseLayout = true,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                items(entries.asReversed(), key = { it.id }) { EntryRow(it) }
+                items(entries.asReversed(), key = { it.id }) { EntryRow(it, onChoice) }
             }
         }
         searchingFor?.let { SearchNotice(it, onCancelSearch, Modifier.padding(top = 16.dp)) }
@@ -219,7 +223,7 @@ fun SearchNotice(channel: String, onCancel: () -> Unit, modifier: Modifier = Mod
 }
 
 @Composable
-private fun EntryRow(entry: Entry) = Column(Modifier.fillMaxWidth()) {
+private fun EntryRow(entry: Entry, onChoice: (Choice) -> Unit) = Column(Modifier.fillMaxWidth()) {
     Text(
         entry.command,
         Modifier.align(Alignment.End).padding(start = 48.dp)
@@ -235,4 +239,14 @@ private fun EntryRow(entry: Entry) = Column(Modifier.fillMaxWidth()) {
             else -> MaterialTheme.colorScheme.onBackground
         },
     )
+    if (entry.choices.isNotEmpty()) Choices(entry.choices, onChoice, Modifier.padding(top = 8.dp))
 }
+
+/** Buttons for what else the person may have meant. */
+@Composable
+fun Choices(choices: List<Choice>, onChoice: (Choice) -> Unit, modifier: Modifier = Modifier) =
+    FlowRow(modifier, Arrangement.spacedBy(8.dp)) {
+        for (choice in choices) {
+            OutlinedButton({ onChoice(choice) }, shape = RoundedCornerShape(16.dp)) { Text(choice.label) }
+        }
+    }

@@ -27,6 +27,10 @@ interface CubeApps {
     /** What SmartTube is playing, or null if it isn't on screen with a video. */
     fun playback(): Playback?
 
+    /** The app on screen and what it tells about its video. Null if the screen can't be read. */
+    fun nowPlaying(): NowPlaying?
+    fun openLink(source: Source)
+
     /** Takes the end of a channel's address, such as "@MrBeast" or "channel/UC...". */
     fun openVideoChannel(path: String)
     fun openIpvanish()
@@ -49,12 +53,20 @@ interface CubeApps {
 /** SmartTube's own words for its video, such as "Title, Channel • 2M views", which can be empty. */
 data class Playback(val description: String, val seconds: Int)
 
+data class NowPlaying(val app: String, val playback: Playback?)
+
+/** Something else that the person may have meant, shown as a button. */
+data class Choice(val label: String, val action: Action)
+
 sealed interface Outcome {
     /** The Cube reported that it happened. */
-    data class Confirmed(val message: String) : Outcome
+    data class Confirmed(val message: String, val choices: List<Choice> = emptyList()) : Outcome
 
     /** The command went out, but nothing can report back on it. */
-    data class Sent(val message: String) : Outcome
+    data class Sent(val message: String, val choices: List<Choice> = emptyList()) : Outcome
+
+    /** An answer or a question to read. The TV did not change. */
+    data class Told(val message: String, val choices: List<Choice> = emptyList()) : Outcome
     data class Failed(val message: String) : Outcome
 
     /** The person stopped it. */
@@ -74,6 +86,8 @@ class Controller(
     private val apps: CubeApps,
     private val findTitle: (Action.WatchTitle) -> Title? = Titles()::find,
     private val videos: Videos,
+    private val streaming: Streaming = JustWatch(),
+    private val screen: CubeScreen,
     private val guide: CubeGuide,
     private val cubeChannels: CubeChannels = CubeChannels(),
     private val appList: AppList = AppList(),
@@ -121,7 +135,11 @@ class Controller(
                 apps.openStremio()
                 "Stremio is open"
             }
-            is Action.WatchTitle -> stremio { openTitle(action) }
+            is Action.WatchTitle -> watchTitle(action)
+            is Action.OtherVersion -> otherVersion(action)
+            is Action.NewStream -> newStream(action.wish)
+            is Action.PickStream -> pickStream(action.text)
+            Action.WhatsPlaying -> whatsPlaying()
             is Action.SearchStremio -> stremio {
                 apps.searchStremio(action.title)
                 "Searching Stremio for ${action.title}"
@@ -350,9 +368,218 @@ class Controller(
             return "I didn't find an exact match for ${wanted.title}, so I searched Stremio for it"
         }
         apps.openTitle(title, wanted.season, wanted.episode)
+        shown = Shown(Place.STREMIO, title.name, title.kind, wanted.season, wanted.episode, now(), title = title)
         val kind = if (title.kind == Kind.SERIES) "show" else "movie"
         val details = listOf(kind, title.year).filter(String::isNotEmpty).joinToString(", ")
         return "Opening ${title.name} ($details) in Stremio"
+    }
+
+    /** What was opened last. Netflix, Prime Video and sometimes Stremio don't say enough to find it out later. */
+    private data class Shown(
+        val place: Place,
+        val name: String,
+        val kind: Kind,
+        val season: Int?,
+        val episode: Int?,
+        val openedAt: Long,
+        val listing: Listing? = null,
+        val title: Title? = null,
+        /** The second at which the video was when it was opened. */
+        val second: Int? = null,
+        val tried: Set<String> = emptySet(),
+    ) {
+        val label get() = name + when {
+            kind == Kind.MOVIE || season == null -> ""
+            episode == null -> ", season $season"
+            else -> ", season $season episode $episode"
+        }
+    }
+
+    private var shown: Shown? = null
+    private var picker: StreamPicker? = null
+    private var triedStreams = emptySet<String>()
+    private var lastStream: Stream? = null
+
+    /** The streaming services go first, and Stremio is for everything that they don't have. */
+    private fun watchTitle(wanted: Action.WatchTitle): Outcome {
+        if (wanted.place == Place.STREMIO) return stremio { openTitle(wanted) }
+        var problem: String? = null
+        val listing = try {
+            streaming.find(wanted)
+        } catch (e: IOException) {
+            problem = "I couldn't check your streaming services. "
+            null
+        }
+        val sources = listing?.sources.orEmpty().filter { source -> appList.all.any { it.id == source.place.app } }
+        val places = sources.map { it.place }.distinct()
+        // Someone who just opened Netflix means Netflix.
+        val open = if (places.size < 2) null else apps.appInFront().let { app -> places.firstOrNull { it.app == app } }
+        val place = wanted.place.takeIf { it in places } ?: open ?: places.firstOrNull()
+        val note = problem ?: if (wanted.place != null && wanted.place != place) "I didn't find it on ${wanted.place.label}. " else ""
+        if (listing == null || place == null) return stremio { note + openTitle(wanted.copy(place = null)) }
+        val exact = wanted.copy(kind = listing.kind, year = listing.year)
+        val choices = (places + Place.STREMIO).filter { it != place }.map { Choice(it.label, exact.copy(place = it)) }
+        return openListing(listing, sources.filter { it.place == place }, note, choices)
+    }
+
+    /** HBO Max says in its title whether it is playing a special version, so another link is tried if it is. */
+    private fun openListing(listing: Listing, sources: List<Source>, note: String, choices: List<Choice>): Outcome {
+        val place = sources.first().place
+        showCube()
+        wakeCube()
+        val tried = mutableSetOf<String>()
+        fun open(source: Source): Playback? {
+            tried += source.link
+            apps.openLink(source)
+            val playback = if (place == Place.PRIME_VIDEO) null else started(place, listing.name)
+            shown = Shown(place, listing.name, listing.kind, listing.season, listing.episode, now(), listing, second = playback?.seconds, tried = tried.toSet())
+            return playback
+        }
+        var playback = open(sources.first())
+        val label = shown!!.label
+        if (place == Place.HBO_MAX && playback != null && SPECIAL.containsMatchIn(playback.description)) {
+            val others = (sources.asSequence() + streaming.elsewhere(listing, place)).filter { it.link !in tried }.distinct()
+            for (source in others.take(MAX_VERSIONS)) {
+                playback = open(source)
+                if (playback == null || !SPECIAL.containsMatchIn(playback.description)) break
+            }
+            val special = playback?.let { SPECIAL.find(it.description) }?.value
+            if (special != null) return Outcome.Confirmed("${note}Playing $label on HBO Max. I only found the version $special", choices)
+        }
+        if (place == Place.PRIME_VIDEO) {
+            val rest = if (listing.kind == Kind.MOVIE) "Press OK to play it" else "Pick the episode and press OK"
+            return Outcome.Sent("${note}Opening ${listing.name} on Prime Video. $rest", choices)
+        }
+        return if (playback != null) Outcome.Confirmed("${note}Playing $label on ${place.label}", choices)
+        else Outcome.Sent("${note}Opening $label on ${place.label}", choices)
+    }
+
+    /** Waits for the video. It can take longer than this if the app asks for a profile first. */
+    private fun started(place: Place, name: String): Playback? {
+        for (attempt in 1..START_CHECKS) {
+            pause(1000)
+            val playback = apps.nowPlaying()?.takeIf { it.app == place.app }?.playback ?: continue
+            // The video before it can still be described for a moment. Netflix never gives a title.
+            if (if (place == Place.NETFLIX) attempt >= NETFLIX_START else plain(name) in plain(playback.description)) return playback
+        }
+        return null
+    }
+
+    private fun otherVersion(wanted: Action.OtherVersion): Outcome {
+        val now = apps.nowPlaying()
+        val before = now?.playback ?: return Outcome.Failed("I can only change the version while something is playing in HBO Max or Netflix")
+        val place = Place.entries.firstOrNull { it.app == now.app }
+        if (place == Place.STREMIO) return Outcome.Told("Stremio has streams instead of versions. Say \"find a new stream\" for another one")
+        if (place != Place.HBO_MAX && place != Place.NETFLIX) return Outcome.Failed("I can't change versions in this app")
+        val known = shown?.takeIf { it.place == place && it.listing != null }
+        val listing = if (place == Place.HBO_MAX) listed(before.description) else known?.takeIf { isStillOn(it, before) }?.listing
+        if (listing == null) return Outcome.Told("I can't tell what's playing. Which show and episode, or which movie, is it?")
+        val tried = if (known?.listing?.id == listing.id && known.episode == listing.episode) known.tried else emptySet()
+        val others = (listing.sources.asSequence().filter { it.place == place } + streaming.elsewhere(listing, place)).filter { it.link !in tried }.distinct()
+        val opened = tried.toMutableSet()
+        for (source in others.take(MAX_VERSIONS)) {
+            opened += source.link
+            apps.openLink(source)
+            val playback = started(place, listing.name)
+            shown = Shown(place, listing.name, listing.kind, listing.season, listing.episode, now(), listing, second = playback?.seconds, tried = opened.toSet())
+            val label = shown!!.label
+            val back = "You were at ${clock(before.seconds)}"
+            if (place == Place.NETFLIX) return Outcome.Sent("Opening another version of $label. $back. Netflix doesn't name versions, so ask again if it's the wrong one")
+            if (playback == null) return Outcome.Sent("Opening another version of $label. $back")
+            if (fits(playback.description, before.description, wanted)) return Outcome.Confirmed("Playing another version of $label. $back")
+        }
+        return Outcome.Failed("I couldn't find that version of ${listing.name} on ${place.label}")
+    }
+
+    private fun fits(title: String, before: String, wanted: Action.OtherVersion) = when {
+        wanted.without != null -> !title.contains(wanted.without, ignoreCase = true)
+        wanted.with != null -> title.contains(wanted.with, ignoreCase = true)
+        else -> plain(title) != plain(before)
+    }
+
+    /** Reads "Episode, Show" or "Movie", as HBO Max writes it. */
+    private fun listed(description: String): Listing? {
+        val names = description.replace(SPECIAL, "").split(", ").map(String::trim).filter(String::isNotEmpty)
+        // Both names can have commas in them, so each place to split is tried.
+        for (split in 1 until names.size) {
+            val show = names.drop(split).joinToString(", ")
+            streaming.find(Action.WatchTitle(show, Kind.SERIES), names.take(split).joinToString(", "))?.takeIf { it.episode != null }?.let { return it }
+        }
+        return if (names.isEmpty()) null else streaming.find(Action.WatchTitle(names.joinToString(", "), Kind.MOVIE))
+    }
+
+    /** True if the video moved on about as much as time did. Anything else can mean that somebody started something new. */
+    private fun isStillOn(shown: Shown, playback: Playback): Boolean {
+        val moved = playback.seconds - (shown.second ?: return false)
+        val passed = (now() - shown.openedAt) / 1000
+        return moved - passed in -MAX_PAUSE_SECONDS..MAX_AHEAD_SECONDS
+    }
+
+    private fun whatsPlaying(): Outcome {
+        val now = apps.nowPlaying() ?: return Outcome.Failed("I couldn't see what the Cube is showing")
+        val playback = now.playback
+        val place = Place.entries.firstOrNull { it.app == now.app }
+        val app = place?.label ?: appList.all.firstOrNull { it.id == now.app }?.name ?: return Outcome.Told("I can't tell what's on. It isn't an app that I know")
+        if (playback == null) return Outcome.Told("$app is open, and nothing is playing that I can see")
+        val at = clock(playback.seconds)
+        val title = playback.description
+        if (title.isNotEmpty() && place != Place.PRIME_VIDEO) return Outcome.Told("$title\n$app, at $at")
+        val known = shown?.takeIf { it.place == place && isStillOn(it, playback) }
+        if (known != null) return Outcome.Told("Probably ${known.label}, because I opened it. $app doesn't share titles. It's at $at")
+        return Outcome.Told("Something in $app, at $at. $app doesn't share titles, so I can't tell what it is")
+    }
+
+    private fun newStream(wish: StreamWish): Outcome {
+        val now = apps.nowPlaying()
+        if (now?.app != Place.STREMIO.app) return Outcome.Failed("I can only find a new stream while Stremio is on screen")
+        val playing = streamed(now.playback) ?: return Outcome.Told("I can't tell what Stremio is playing. Which show and episode, or which movie, is it?")
+        val title = playing.title!!
+        val same = picker?.let { it.title == title.name && it.season == playing.season && it.episode == playing.episode } == true
+        if (!same) {
+            triedStreams = emptySet()
+            lastStream = null
+        }
+        return stremio(confirm = false) {
+            apps.openTitle(title, playing.season, playing.episode)
+            shown = playing.copy(openedAt = now())
+            val streams = StreamPicker(screen, title.name, playing.season, playing.episode, pause).also { picker = it }
+            if (streams.read().isEmpty()) return@stremio Outcome.Sent("I opened ${playing.label}, but I couldn't read its streams. Pick one with the arrows")
+            streams.choose(wish, triedStreams, lastStream)?.let { return@stremio play(streams, it) }
+            val options = streams.options(triedStreams).map { Choice(it.summary, Action.PickStream(it.text)) }
+            if (options.isEmpty()) Outcome.Told("I didn't find another stream that fits ${playing.label}. The list is on the TV")
+            else Outcome.Told("I'm not sure which stream is right. Which one do you want?", options)
+        }
+    }
+
+    private fun pickStream(text: String): Outcome {
+        val picker = picker ?: return Outcome.Failed("That list isn't open anymore. Ask for a new stream again")
+        val stream = picker.find(text) ?: return Outcome.Failed("That list isn't open anymore. Ask for a new stream again")
+        return play(picker, stream)
+    }
+
+    private fun play(picker: StreamPicker, stream: Stream): Outcome {
+        if (!picker.open(stream)) return Outcome.Failed("I couldn't select that stream. The list is on the TV, so you can pick it with the arrows")
+        triedStreams = triedStreams + stream.text
+        lastStream = stream
+        return Outcome.Sent("Starting another stream: ${stream.summary}")
+    }
+
+    /** What Stremio is on. It gives a name, but not always the episode. */
+    private fun streamed(playback: Playback?): Shown? {
+        val known = shown?.takeIf { it.place == Place.STREMIO && it.title != null }
+        if (playback == null) return known?.takeIf { it.kind == Kind.MOVIE || it.episode != null }
+        val description = playback.description
+        val numbers = EPISODE.find(description)?.groupValues?.drop(1)?.filter(String::isNotEmpty)?.map(String::toInt)
+        if (known != null && (description.isEmpty() || plain(known.name) in plain(description))) {
+            if (known.kind == Kind.MOVIE) return known
+            if (numbers != null) return known.copy(season = numbers[0], episode = numbers[1])
+            // The next episode starts by itself, so this holds only for a while.
+            return known.takeIf { it.episode != null && now() - it.openedAt < EPISODE_MILLIS }
+        }
+        if (description.isEmpty()) return null
+        val name = if (numbers == null) description else description.substring(0, EPISODE.find(description)!!.range.first).trim(' ', '-', '(', ',', ':')
+        val title = findTitle(Action.WatchTitle(name, if (numbers == null) Kind.MOVIE else Kind.SERIES)) ?: return null
+        return Shown(Place.STREMIO, title.name, title.kind, numbers?.get(0), numbers?.get(1), now(), title = title)
     }
 
     private fun playVideo(action: Action.PlayVideo): Outcome {
@@ -459,7 +686,10 @@ class Controller(
 
     private fun plain(text: String) = text.lowercase().filter(Char::isLetterOrDigit)
 
-    private fun stremio(open: () -> String): Outcome {
+    private fun stremio(open: () -> String): Outcome = stremio(confirm = true) { Outcome.Confirmed(open()) }
+
+    /** Opens Stremio only once the VPN is on. With [confirm], it also waits for Stremio to be on screen. */
+    private fun stremio(confirm: Boolean, open: () -> Outcome): Outcome {
         val tv = problems("TV" to {
             hub.send(TvCode.POWER_ON)
             pause(READY_MILLIS)
@@ -468,12 +698,13 @@ class Controller(
         wakeCube()
         val vpn = settledVpnState()
         if (vpn != VpnState.ON) return Outcome.VpnNotOn(vpn)
-        val message = open()
+        val outcome = open()
+        if (!confirm) return outcome
         for (attempt in 1..6) {
             pause(1000)
             if (apps.appInFront() == CubeShell.STREMIO) {
                 hub.sendQuietly(TvCode.HDMI_1)
-                return if (tv.isEmpty()) Outcome.Confirmed(message) else result(tv, "")
+                return if (tv.isEmpty()) outcome else result(tv, "")
             }
         }
         return Outcome.Failed("Stremio was asked to open, but it isn't on screen yet")
@@ -530,5 +761,15 @@ class Controller(
         const val PLAYBACK_CHECKS = 5
         const val SETTLE_MILLIS = 15_000L
         const val LEAD_SECONDS = 2
+        const val START_CHECKS = 12
+        const val NETFLIX_START = 4
+        const val MAX_VERSIONS = 3
+        const val MAX_PAUSE_SECONDS = 120L
+        const val MAX_AHEAD_SECONDS = 30L
+        const val EPISODE_MILLIS = 25 * 60_000L
+
+        /** How HBO Max marks a version with something added, such as "(with ASL)". */
+        val SPECIAL = Regex("""\(with [^)]{1,40}\)""", RegexOption.IGNORE_CASE)
+        val EPISODE = Regex("""\bS(\d{1,2})\s?:?E(\d{1,3})\b|\b(\d{1,2})x(\d{1,3})\b""", RegexOption.IGNORE_CASE)
     }
 }

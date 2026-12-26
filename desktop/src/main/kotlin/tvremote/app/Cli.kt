@@ -250,7 +250,7 @@ class Cli(
 
     private val Outcome.code
         get() = when (this) {
-            is Outcome.Confirmed, is Outcome.Sent -> OK
+            is Outcome.Confirmed, is Outcome.Sent, is Outcome.Told -> OK
             is Outcome.Failed, Outcome.Cancelled -> FAILED
             is Outcome.VpnNotOn -> VPN_OFF
         }
@@ -259,6 +259,7 @@ class Cli(
         get() = when (this) {
             is Outcome.Confirmed -> "confirmed"
             is Outcome.Sent -> "sent"
+            is Outcome.Told -> "answer"
             else -> STATUS.getValue(code)
         }
 
@@ -292,6 +293,7 @@ private fun connectTv(config: Config, cli: Cli): Cli.Tv {
         buttons,
         shell,
         videos = OnlineVideos({ config.youTube }, { (config.gemini as? GeminiChoice.Key)?.key }),
+        screen = shell,
         guide = shell,
         cubeChannels = cli.cubeChannels,
         appList = cli.apps,

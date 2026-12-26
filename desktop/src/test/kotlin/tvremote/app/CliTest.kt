@@ -58,6 +58,8 @@ class CliTest {
         override fun playVideo(query: String) = Unit
         override fun openVideo(id: String, start: Int?) { log += "video $id $start" }
         override fun playback() = Playback("", 100)
+        override fun nowPlaying() = front?.let { tvremote.core.NowPlaying(it, null) }
+        override fun openLink(source: tvremote.core.Source) { front = "com.netflix.ninja"; log += source.link }
         override fun openVideoChannel(path: String) = Unit
         override fun openIpvanish() { log += "ipvanish" }
         override fun openApp(id: String) { front = id; log += "app $id" }
@@ -77,6 +79,16 @@ class CliTest {
         override fun search(query: String) = listOf(Video("abc", "Rain", "Tay"))
     }
 
+    private val streaming = object : tvremote.core.Streaming {
+        override fun find(wanted: Action.WatchTitle, episodeName: String?): tvremote.core.Listing? = null
+        override fun elsewhere(listing: tvremote.core.Listing, place: tvremote.core.Place) = emptySequence<tvremote.core.Source>()
+    }
+    private val noScreen = object : tvremote.core.CubeScreen {
+        override fun readScreen() = emptyList<tvremote.core.ScreenItem>()
+        override fun move(direction: tvremote.core.Direction, times: Int) = Unit
+        override fun openHighlighted() = Unit
+    }
+
     private fun setUp() = ConfigStore(platform.storage).save(
         Config(CubeKey(byteArrayOf(1), byteArrayOf(2)), CubeConfig("127.0.0.1", "t", "c", "Den"), HubInfo("127.0.0.1", "aa", 1, "h", false), GeminiChoice.Key("k")),
     )
@@ -86,7 +98,7 @@ class CliTest {
         val err = ByteArrayOutputStream()
         val cli = Cli(platform, PrintStream(out), PrintStream(err), { config, cli ->
             val find = { wanted: Action.WatchTitle -> Title("tt1", wanted.kind ?: Kind.MOVIE, wanted.title, "2005") }
-            val controller = Controller(hub, buttons, cube, find, videos, cube, cli.cubeChannels, cli.apps, pause = {}, now = System::currentTimeMillis, recent = cli.recent)
+            val controller = Controller(hub, buttons, cube, find, videos, streaming, noScreen, cube, cli.cubeChannels, cli.apps, pause = {}, now = System::currentTimeMillis, recent = cli.recent)
             Cli.Tv(controller, CubeShell("127.0.0.1", config.key!!, 1), FireTv("127.0.0.1", "t", "c"))
         }) { input }
         val code = cli.run(words.toList())

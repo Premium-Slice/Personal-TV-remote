@@ -68,6 +68,8 @@ class ControllerTest {
             override fun playVideo(query: String) { log += "play $query" }
             override fun openVideo(id: String, start: Int?) { log += "video $id $start" }
             override fun playback() = playback
+            override fun nowPlaying() = front?.let { NowPlaying(it, playback) }
+            override fun openLink(source: Source) { log += "link ${source.link}" }
             override fun openVideoChannel(path: String) { log += "channel $path" }
             override fun type(text: String) = Unit
             override fun deleteLetters(count: Int) = Unit
@@ -95,6 +97,15 @@ class ControllerTest {
             override fun search(query: String) = results?.also { log += "find $query" }
             override fun liveStreams(query: String) = results
             override fun moment(video: Video, what: String) = if (what == "where it rains") 65 else null
+        },
+        streaming = object : Streaming {
+            override fun find(wanted: Action.WatchTitle, episodeName: String?): Listing? = null
+            override fun elsewhere(listing: Listing, place: Place) = emptySequence<Source>()
+        },
+        screen = object : CubeScreen {
+            override fun readScreen() = emptyList<ScreenItem>()
+            override fun move(direction: Direction, times: Int) = Unit
+            override fun openHighlighted() = Unit
         },
         guide = guide,
         cubeChannels = cubeChannels,

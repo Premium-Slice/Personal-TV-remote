@@ -9,6 +9,8 @@ object Steps {
     private const val MAX_TEXT = 100
     private val LAST_NUMBER = Regex("""\d{1,4}(-\d{1,3})?$""")
 
+    private val VERSION = Regex("""^(without|with) (.+)$""", RegexOption.IGNORE_CASE)
+
     private val simple = mapOf(
         "power_on" to Action.PowerOn,
         "power_off" to Action.PowerOff,
@@ -21,6 +23,7 @@ object Steps {
         "mirror_phone" to Action.MirrorPhone,
         "stop_mirroring" to Action.StopMirroring,
         "open_ipvanish" to Action.OpenIpvanish,
+        "whats_playing" to Action.WhatsPlaying,
         "play_pause" to Action.PlayPause,
         "rewind" to Action.Skip(forward = false),
         "fast_forward" to Action.Skip(forward = true),
@@ -28,11 +31,14 @@ object Steps {
     private val buttons = Button.entries.filterNot { it.name.startsWith("DIGIT") || it == Button.DASH }
         .associateBy { it.name.lowercase() }
 
+    /** What [read] accepts as the place for a title. */
+    val places: List<String> = Place.entries.map { it.name.lowercase() }
+
     /** Every action that [read] knows. */
     val names: List<String> = simple.keys.toList() + listOf(
         "watch_title", "watch_channel", "watch_cube_channel", "open_app",
         "search_stremio", "search_smarttube", "play_video", "watch_live_stream",
-        "open_video_channel", "go_to_time", "skip_time", "find_moment",
+        "open_video_channel", "go_to_time", "skip_time", "find_moment", "other_version", "new_stream",
     ) + buttons.keys
 
     /** Anything outside the list stops the whole plan. */
@@ -50,7 +56,10 @@ object Steps {
                 json.optInt("year").takeIf { it in 1880..2100 },
                 json.optInt("season").takeIf { it in 1..99 },
                 json.optInt("episode").takeIf { it in 1..999 },
+                Place.entries.firstOrNull { it.name.lowercase() == json.optString("place") },
             )
+            "other_version" -> version(text)
+            "new_stream" -> Action.NewStream(StreamWish.entries.firstOrNull { it.name.lowercase() == text.lowercase() } ?: StreamWish.ANY)
             "search_stremio" -> Action.SearchStremio(required(text))
             "watch_live_stream" -> Action.WatchLiveStream(required(text))
             "search_smarttube" -> Action.SearchSmartTube(required(text))
@@ -64,6 +73,11 @@ object Steps {
                 json.optInt("times", 1).coerceIn(1, Action.MAX_PRESSES),
             )
         }
+    }
+
+    private fun version(text: String): Action {
+        val (way, what) = VERSION.find(text)?.destructured ?: return Action.OtherVersion()
+        return if (way.lowercase() == "with") Action.OtherVersion(with = what) else Action.OtherVersion(without = what)
     }
 
     /** Gemini sometimes answers with a channel's name, or its name and number, instead of only the number. */
