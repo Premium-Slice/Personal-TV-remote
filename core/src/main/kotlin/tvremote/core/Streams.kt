@@ -83,6 +83,9 @@ class StreamPicker(
     /** In the order of the list, as far as it was read. */
     private var streams = emptyList<Stream>()
 
+    /** What the last look showed, until the highlight moves. */
+    private var seen: View? = null
+
     /** Reads the first few pages, or only as far as the stream with the text [until]. */
     fun read(until: String? = null): List<Stream> {
         streams = emptyList()
@@ -98,8 +101,7 @@ class StreamPicker(
         for (page in 2..PAGES) {
             if (until != null && find(until) != null) break
             val known = streams.size
-            screen.move(Direction.DOWN, maxOf(view.streams.size, 1))
-            pause(MOVE_MILLIS)
+            move(Direction.DOWN, maxOf(view.streams.size, 1))
             view = look()
             if (streams.size == known) break
         }
@@ -133,8 +135,11 @@ class StreamPicker(
 
     /** Highlights the stream and opens it. It never presses OK on anything else. */
     fun open(stream: Stream): Boolean {
+        // The last page that was read says where the highlight is, but only a fresh look may lead to OK.
+        var known = seen?.takeIf { it.current != null && it.current != stream }
         repeat(MOVES) {
-            val view = look()
+            val view = known ?: look()
+            known = null
             if (view.current == stream) {
                 screen.openHighlighted()
                 return true
@@ -144,8 +149,7 @@ class StreamPicker(
                 if (enter() == null) return false
             } else {
                 val rows = streams.indexOf(stream) - from
-                screen.move(if (rows > 0) Direction.DOWN else Direction.UP, abs(rows))
-                pause(MOVE_MILLIS)
+                move(if (rows > 0) Direction.DOWN else Direction.UP, abs(rows))
             }
         }
         return false
@@ -167,10 +171,15 @@ class StreamPicker(
                 to.y > from.y -> Direction.DOWN
                 else -> Direction.UP
             }
-            screen.move(direction)
-            pause(MOVE_MILLIS)
+            move(direction)
         }
         return null
+    }
+
+    private fun move(direction: Direction, times: Int = 1) {
+        seen = null
+        screen.move(direction, times)
+        pause(MOVE_MILLIS)
     }
 
     private fun look(): View {
@@ -186,13 +195,15 @@ class StreamPicker(
         val visible = found.map { it.first }
         streams = (streams + visible).distinctBy { it.text }
         val current = highlight?.let { box -> found.firstOrNull { box.covers(it.second) } }?.first
-        return View(visible, found.map { it.second }, highlight, streams.firstOrNull { it.text == current?.text })
+        return View(visible, found.map { it.second }, highlight, streams.firstOrNull { it.text == current?.text }).also { seen = it }
     }
 
     private companion object {
         const val LOAD_CHECKS = 10
         const val SETTLE_MILLIS = 2000L
-        const val MOVE_MILLIS = 600L
+
+        /** Short, because reading the screen already waits until nothing moves on it. */
+        const val MOVE_MILLIS = 100L
         const val PAGES = 6
         const val MOVES = 6
         const val OPTIONS = 3

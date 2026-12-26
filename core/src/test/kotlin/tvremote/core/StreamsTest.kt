@@ -119,4 +119,29 @@ class StreamsTest {
         val empty = FakeStreams(all).apply { loadedAfter = 1000 }
         assertEquals(emptyList(), picker(empty).read())
     }
+
+    @Test
+    fun looksOnceBeforePressingOk() {
+        val screen = FakeStreams(listOf(large, waiting, junk))
+        val picker = StreamPicker(screen, "Dune: Part Two", null, null) {}
+        picker.read()
+        val before = screen.reads
+        assertTrue(picker.open(large))
+        assertEquals(large.text, screen.opened)
+        assertEquals(1, screen.reads - before)
+    }
+
+    @Test
+    fun neverPressesOkWhenTheListMoved() {
+        val screen = FakeStreams(listOf(large, waiting, junk))
+        val picker = StreamPicker(screen, "Dune: Part Two", null, null) {}
+        picker.read()
+        // Something else moved the highlight after the last look.
+        screen.move(Direction.UP, 1)
+        assertTrue(picker.open(large))
+        assertEquals(large.text, screen.opened)
+        screen.stuck = true
+        assertTrue(!picker.open(junk))
+        assertEquals(large.text, screen.opened)
+    }
 }
