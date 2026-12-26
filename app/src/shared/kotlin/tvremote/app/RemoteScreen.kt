@@ -126,29 +126,27 @@ fun RemoteScreen(
         ) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 ChatCorner(onClose)
-                Text(
-                    state.status,
-                    Modifier.weight(1f).padding(horizontal = 8.dp),
-                    color = if (state.statusFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (state.choices.isEmpty()) {
+                    Text(
+                        state.status,
+                        Modifier.weight(1f).padding(horizontal = 8.dp),
+                        color = if (state.statusFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    // This takes the place of the status, so nothing below moves.
+                    Box(Modifier.weight(1f), Alignment.Center) {
+                        val only = state.choices.singleOrNull()
+                        if (only != null) ChoiceButton(only.label) { onChoice(only) } else ChoiceButton("${state.choices.size} other sources", onClose)
+                    }
+                }
                 Box(Modifier.size(28.dp))
             }
             if (update?.ready != null && update.needsTap) UpdateNotice(update, onUpdate)
             state.searchingFor?.let { SearchNotice(it, onCancelSearch) }
-            if (state.choices.isNotEmpty()) {
-                Keys {
-                    for (choice in state.choices) {
-                        val label = if (state.choices.size == 1) choice.label else choice.label.replace("Watch on ", "Watch on\n")
-                        val colors = MaterialTheme.colorScheme
-                        val icon = if (state.choices.size < 3) Picture.PLAY else null
-                        Key(icon, choice.label, label, showLabel = true, color = colors.onPrimaryContainer, background = colors.primaryContainer) { onChoice(choice) }
-                    }
-                }
-            }
             state.vpnStop?.let { VpnNotice(state.vpn, onRunAgain, onDismissVpn) }
             Keys {
                 Key(Picture.POWER, "Power On", showLabel = true) { onAction(Action.PowerOn) }

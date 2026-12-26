@@ -175,7 +175,9 @@ class StreamingControllerTest {
     fun findsNewStreamsWithoutRepeating() {
         front = CubeShell.STREMIO
         playback = Playback("Dune: Part Two", 293)
-        assertEquals("Starting another stream: 4K, 60.0 GB, ready to play", assertIs<Outcome.Sent>(controller.perform(Action.NewStream())).message)
+        val first = assertIs<Outcome.Sent>(controller.perform(Action.NewStream()))
+        assertTrue(first.message.startsWith("Starting another stream: 4K, 60.0 GB, ready to play"))
+        assertEquals(listOf(Choice("1080p, 5.0 GB, ready to play", Action.PickStream(small.text))), first.choices)
         assertEquals(large.text, streams.opened)
         assertEquals(listOf("stremio tt15239678 null null"), log)
         streams = FakeStreams(listOf(large, small))
@@ -195,16 +197,36 @@ class StreamingControllerTest {
     }
 
     @Test
-    fun asksWhenLabelsAreUnclear() {
+    fun opensTheListAgainForAnotherChoice() {
+        front = CubeShell.STREMIO
+        playback = Playback("Dune: Part Two", 293)
+        val other = Stream("[RD⚡] X", "Dune.Part.Two.720p.mkv 2 GB")
+        streams = FakeStreams(listOf(large, small, other))
+        val outcome = assertIs<Outcome.Sent>(controller.perform(Action.NewStream()))
+        streams = FakeStreams(listOf(large, small, other))
+        val second = assertIs<Outcome.Sent>(controller.perform(outcome.choices.last().action))
+        assertEquals(other.text, streams.opened)
+        assertEquals(2, log.count { it.startsWith("stremio") })
+        assertEquals(listOf(Action.PickStream(small.text)), second.choices.map { it.action })
+        streams = FakeStreams(listOf(large))
+        assertIs<Outcome.Told>(controller.perform(second.choices.single().action))
+        assertEquals(null, streams.opened, "a stream that is gone is not replaced by another")
+    }
+
+    @Test
+    fun guessesWhenLabelsAreUnclear() {
         front = CubeShell.STREMIO
         playback = Playback("Dune: Part Two", 293)
         val unclear = Stream("[RD⚡] X", "D2.2160p.mkv 40 GB")
         streams = FakeStreams(listOf(Stream("[RD⚡] X", "NCOP #01.mkv 1 GB"), unclear))
-        val outcome = assertIs<Outcome.Told>(controller.perform(Action.NewStream()))
-        assertEquals(listOf(Choice("4K, 40.0 GB, ready to play", Action.PickStream(unclear.text))), outcome.choices)
-        assertIs<Outcome.Sent>(controller.perform(outcome.choices.single().action))
+        assertTrue("best guess" in assertIs<Outcome.Sent>(controller.perform(Action.NewStream())).message)
         assertEquals(unclear.text, streams.opened)
-        assertIs<Outcome.Failed>(controller.perform(Action.PickStream("something else")))
+        streams = FakeStreams(listOf(large))
+        controller.perform(Action.NewStream())
+        streams = FakeStreams(listOf(large.copy(text = large.text + " "), large))
+        val outcome = assertIs<Outcome.Told>(controller.perform(Action.NewStream(StreamWish.SMALLER)))
+        assertEquals(1, outcome.choices.size)
+        assertEquals(null, streams.opened)
     }
 
     @Test

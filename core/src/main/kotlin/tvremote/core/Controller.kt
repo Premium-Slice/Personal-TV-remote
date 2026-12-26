@@ -397,6 +397,10 @@ class Controller(
 
     private var shown: Shown? = null
     private var picker: StreamPicker? = null
+
+    /** The title whose streams were listed last. */
+    private var listed: Shown? = null
+    private var choicesBefore = emptyList<Choice>()
     private var triedStreams = emptySet<String>()
     private var lastStream: Stream? = null
 
@@ -472,7 +476,7 @@ class Controller(
         if (place == Place.STREMIO) return Outcome.Told("Stremio has streams instead of versions. Say \"find a new stream\" for another one")
         if (place != Place.HBO_MAX && place != Place.NETFLIX) return Outcome.Failed("I can't change versions in this app")
         val known = shown?.takeIf { it.place == place && it.listing != null }
-        val listing = if (place == Place.HBO_MAX) listed(before.description) else known?.takeIf { isStillOn(it, before) }?.listing
+        val listing = if (place == Place.HBO_MAX) lookUp(before.description) else known?.takeIf { isStillOn(it, before) }?.listing
         if (listing == null) return Outcome.Told("I can't tell what's playing. Which show and episode, or which movie, is it?")
         val tried = if (known?.listing?.id == listing.id && known.episode == listing.episode) known.tried else emptySet()
         val others = (listing.sources.asSequence().filter { it.place == place } + streaming.elsewhere(listing, place)).filter { it.link !in tried }.distinct()
@@ -498,7 +502,7 @@ class Controller(
     }
 
     /** Reads "Episode, Show" or "Movie", as HBO Max writes it. */
-    private fun listed(description: String): Listing? {
+    private fun lookUp(description: String): Listing? {
         val names = description.replace(SPECIAL, "").split(", ").map(String::trim).filter(String::isNotEmpty)
         // Both names can have commas in them, so each place to split is tried.
         for (split in 1 until names.size) {
@@ -538,30 +542,47 @@ class Controller(
         if (!same) {
             triedStreams = emptySet()
             lastStream = null
+            choicesBefore = emptyList()
         }
-        return stremio(confirm = false) {
-            apps.openTitle(title, playing.season, playing.episode)
-            shown = playing.copy(openedAt = now())
-            val streams = StreamPicker(screen, title.name, playing.season, playing.episode, pause).also { picker = it }
-            if (streams.read().isEmpty()) return@stremio Outcome.Sent("I opened ${playing.label}, but I couldn't read its streams. Pick one with the arrows")
-            streams.choose(wish, triedStreams, lastStream)?.let { return@stremio play(streams, it) }
-            val options = streams.options(triedStreams).map { Choice(it.summary, Action.PickStream(it.text)) }
-            if (options.isEmpty()) Outcome.Told("I didn't find another stream that fits ${playing.label}. The list is on the TV")
-            else Outcome.Told("I'm not sure which stream is right. Which one do you want?", options)
+        listed = playing
+        return withStreams(playing, null) { streams ->
+            streams.choose(wish, triedStreams, lastStream)?.let { return@withStreams play(streams, it) }
+            val options = streams.options(triedStreams)
+            when {
+                options.isEmpty() -> Outcome.Told("I didn't find another stream that fits ${playing.label}. The list is on the TV")
+                wish == StreamWish.ANY -> play(streams, options.first(), "The labels aren't clear, so this is my best guess. ")
+                else -> Outcome.Told("I didn't find a stream like that. These are the others", choices(streams))
+            }
         }
     }
 
+    /** The list is gone once a stream plays, so it is opened again. */
     private fun pickStream(text: String): Outcome {
-        val picker = picker ?: return Outcome.Failed("That list isn't open anymore. Ask for a new stream again")
-        val stream = picker.find(text) ?: return Outcome.Failed("That list isn't open anymore. Ask for a new stream again")
-        return play(picker, stream)
+        val playing = listed ?: return Outcome.Failed("I don't have that list anymore. Ask for a new stream again")
+        return withStreams(playing, text) { streams ->
+            streams.find(text)?.let { play(streams, it) }
+                ?: Outcome.Told("That stream isn't in the list anymore. These are the others", choices(streams))
+        }
     }
 
-    private fun play(picker: StreamPicker, stream: Stream): Outcome {
-        if (!picker.open(stream)) return Outcome.Failed("I couldn't select that stream. The list is on the TV, so you can pick it with the arrows")
+    private fun withStreams(playing: Shown, until: String?, use: (StreamPicker) -> Outcome): Outcome = stremio(confirm = false) {
+        val title = playing.title!!
+        apps.openTitle(title, playing.season, playing.episode)
+        shown = playing.copy(openedAt = now())
+        val streams = StreamPicker(screen, title.name, playing.season, playing.episode, pause).also { picker = it }
+        if (streams.read(until).isEmpty()) Outcome.Sent("I opened ${playing.label}, but I couldn't read its streams. Pick one with the arrows")
+        else use(streams)
+    }
+
+    private fun choices(streams: StreamPicker) = streams.options(triedStreams).map { Choice(it.summary, Action.PickStream(it.text)) }
+
+    private fun play(streams: StreamPicker, stream: Stream, note: String = ""): Outcome {
+        if (!streams.open(stream)) return Outcome.Failed("I couldn't select that stream. The list is on the TV, so you can pick it with the arrows")
         triedStreams = triedStreams + stream.text
         lastStream = stream
-        return Outcome.Sent("Starting another stream: ${stream.summary}")
+        val others = choices(streams).ifEmpty { choicesBefore.filter { (it.action as Action.PickStream).text !in triedStreams } }
+        choicesBefore = others
+        return Outcome.Sent("${note}Starting another stream: ${stream.summary}" + if (others.isEmpty()) "" else "\nNot good? Try one of these", others)
     }
 
     /** What Stremio is on. It gives a name, but not always the episode. */

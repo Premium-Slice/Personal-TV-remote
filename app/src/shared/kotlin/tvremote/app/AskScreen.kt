@@ -248,15 +248,19 @@ private fun EntryRow(entry: Entry, onChoice: (Choice) -> Unit) = Column(Modifier
 fun Choices(choices: List<Choice>, onChoice: (Choice) -> Unit, modifier: Modifier = Modifier) =
     FlowRow(modifier, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         for (choice in choices) {
-            Button(
-                { onChoice(choice) },
-                Modifier.height(48.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer),
-                contentPadding = PaddingValues(start = 14.dp, end = 18.dp),
-            ) {
-                Icon(painter(Picture.PLAY), null, Modifier.size(20.dp))
-                Text(choice.label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall)
-            }
+            ChoiceButton(choice.label) { onChoice(choice) }
         }
     }
+
+/** Small, but it still has the full height for a finger. */
+@Composable
+fun ChoiceButton(label: String, onClick: () -> Unit) = Button(
+    onClick,
+    Modifier.height(36.dp),
+    shape = RoundedCornerShape(12.dp),
+    colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary),
+    contentPadding = PaddingValues(start = 9.dp, end = 12.dp),
+) {
+    Icon(painter(Picture.PLAY), null, Modifier.size(16.dp))
+    Text(label, Modifier.padding(start = 5.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+}

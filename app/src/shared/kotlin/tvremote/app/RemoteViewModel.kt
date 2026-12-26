@@ -74,7 +74,7 @@ data class UiState(
     val status: String = "",
     val statusFailed: Boolean = false,
     val busy: Boolean = false,
-    /** Other places for the title that was just opened. They leave the remote after a while. */
+    /** Other places for the title that was just opened. The remote shows them only for a moment. */
     val choices: List<Choice> = emptyList(),
     /** The channel that the Cube's guide is being searched for. */
     val searchingFor: String? = null,
@@ -269,7 +269,8 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
                 // The TV misses commands while it is still changing its input.
                 if (index > 0 && steps[index - 1].watching != null) delay(AFTER_SWITCH_MILLIS)
                 val outcome = perform(controller, action)
-                if (outcome is Outcome.Told) toRead = true
+                // The other streams are in the chat, and are needed right after this one turns out bad.
+                if (outcome is Outcome.Told || action is Action.NewStream || action is Action.PickStream) toRead = true
                 val stopped = outcome is Outcome.Failed || outcome is Outcome.VpnNotOn || outcome == Outcome.Cancelled
                 report(outcome, entry, replies, failed = stopped && outcome != Outcome.Cancelled)
                 if (outcome is Outcome.VpnNotOn) showIpvanish(outcome, VpnStop(steps.drop(index), entry), controller)
@@ -345,7 +346,7 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
             state.copy(
                 status = message,
                 statusFailed = failed,
-                choices = choices.ifEmpty { state.choices },
+                choices = if (choices.any { it.action is Action.WatchTitle }) choices else state.choices,
                 entries = state.entries.map {
                     if (it.id == entry) it.copy(reply = replies.joinToString("\n"), failed = failed, choices = choices.ifEmpty { it.choices }) else it
                 },
@@ -633,7 +634,7 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
         }
 
     private companion object {
-        const val CHOICES_MILLIS = 90_000L
+        const val CHOICES_MILLIS = 8_000L
         const val VPN_FAST_CHECKS = 12
         const val VPN_FAST_MILLIS = 5_000L
         const val VPN_SLOW_MILLIS = 30_000L

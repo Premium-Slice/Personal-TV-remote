@@ -83,7 +83,8 @@ class StreamPicker(
     /** In the order of the list, as far as it was read. */
     private var streams = emptyList<Stream>()
 
-    fun read(): List<Stream> {
+    /** Reads the first few pages, or only as far as the stream with the text [until]. */
+    fun read(until: String? = null): List<Stream> {
         streams = emptyList()
         for (attempt in 1..LOAD_CHECKS) {
             pause(1000)
@@ -95,6 +96,7 @@ class StreamPicker(
         streams = emptyList()
         var view = enter() ?: return streams
         for (page in 2..PAGES) {
+            if (until != null && find(until) != null) break
             val known = streams.size
             screen.move(Direction.DOWN, maxOf(view.streams.size, 1))
             pause(MOVE_MILLIS)
@@ -120,10 +122,11 @@ class StreamPicker(
         }
     }
 
-    /** Streams to ask about when none is surely right. */
+    /** The most likely streams, for the person to choose from. */
     fun options(tried: Set<String>) = streams
         .filter { it.text !in tried && it.fits(title, season, episode) != false }
-        .sortedByDescending { it.isReady }
+        .sortedWith(compareByDescending<Stream> { it.fits(title, season, episode) == true }.thenByDescending { it.isReady })
+        .distinctBy { it.summary }
         .take(OPTIONS)
 
     fun find(text: String) = streams.firstOrNull { it.text == text }
