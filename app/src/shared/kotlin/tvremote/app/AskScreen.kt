@@ -245,7 +245,7 @@ private fun EntryRow(entry: Entry, onChoice: (Choice) -> Unit) = Column(Modifier
 
 /** Buttons for what else the person may have meant. */
 @Composable
-fun Choices(choices: List<Choice>, onChoice: (Choice) -> Unit, modifier: Modifier = Modifier) =
+private fun Choices(choices: List<Choice>, onChoice: (Choice) -> Unit, modifier: Modifier = Modifier) =
     FlowRow(modifier, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         for (choice in choices) {
             ChoiceButton(choice.label) { onChoice(choice) }
@@ -254,7 +254,7 @@ fun Choices(choices: List<Choice>, onChoice: (Choice) -> Unit, modifier: Modifie
 
 /** Small, but it still has the full height for a finger. */
 @Composable
-fun ChoiceButton(label: String, onClick: () -> Unit) = Button(
+private fun ChoiceButton(label: String, onClick: () -> Unit) = Button(
     onClick,
     Modifier.height(36.dp),
     shape = RoundedCornerShape(12.dp),

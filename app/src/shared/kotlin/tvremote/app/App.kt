@@ -122,7 +122,6 @@ fun App(viewModel: RemoteViewModel, openScreenPicker: () -> Boolean) {
                 onRunAgain = viewModel::runAgain,
                 onDismissVpn = viewModel::dismissVpnStop,
                 onCancelSearch = viewModel::cancelSearch,
-                onChoice = viewModel::choose,
                 onClose = { viewModel.show(Screen.ASK) },
             )
             Screen.GEMINI -> GeminiScreen(state.gemini, viewModel::saveGeminiKey, viewModel::skipGemini)

@@ -74,8 +74,6 @@ data class UiState(
     val status: String = "",
     val statusFailed: Boolean = false,
     val busy: Boolean = false,
-    /** Other places for the title that was just opened. The remote shows them only for a moment. */
-    val choices: List<Choice> = emptyList(),
     /** The channel that the Cube's guide is being searched for. */
     val searchingFor: String? = null,
     /** True when the phone should ask which screen to mirror to. */
@@ -293,7 +291,7 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
         // A new request replaces a search that is still going.
         if (!action.isPress) controller.cancelSearch()
         action.watching?.let { watching -> _state.update { it.copy(watching = watching) } }
-        if (!action.isPress) _state.update { it.copy(busy = true, status = action.progress, statusFailed = false, choices = emptyList()) }
+        if (!action.isPress) _state.update { it.copy(busy = true, status = action.progress, statusFailed = false) }
         val outcome = lock.withLock { withContext(Dispatchers.IO) { controller.perform(action) } }
         if (!action.isPress) _state.update { it.copy(busy = false) }
         if (action == Action.MirrorPhone && outcome is Outcome.Sent) _state.update { it.copy(pickScreen = true) }
@@ -344,18 +342,13 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
         replies += message
         _state.update { state ->
             state.copy(
-                status = message,
+                // The buttons are only in the chat, so the line that introduces them is too.
+                status = if (choices.isEmpty()) message else message.lines().first(),
                 statusFailed = failed,
-                choices = if (choices.any { it.action is Action.WatchTitle }) choices else state.choices,
                 entries = state.entries.map {
                     if (it.id == entry) it.copy(reply = replies.joinToString("\n"), failed = failed, choices = choices.ifEmpty { it.choices }) else it
                 },
             )
-        }
-        if (choices.isEmpty()) return
-        viewModelScope.launch {
-            delay(CHOICES_MILLIS)
-            _state.update { if (it.choices === choices) it.copy(choices = emptyList()) else it }
         }
     }
 
@@ -634,7 +627,6 @@ class RemoteViewModel(private val platform: Platform) : ViewModel() {
         }
 
     private companion object {
-        const val CHOICES_MILLIS = 8_000L
         const val VPN_FAST_CHECKS = 12
         const val VPN_FAST_MILLIS = 5_000L
         const val VPN_SLOW_MILLIS = 30_000L

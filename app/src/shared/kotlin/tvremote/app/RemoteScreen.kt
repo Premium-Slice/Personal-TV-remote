@@ -67,7 +67,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import tvremote.core.Action
 import tvremote.core.Button
-import tvremote.core.Choice
 import tvremote.core.VpnState
 
 private val keyShape = RoundedCornerShape(16.dp)
@@ -112,7 +111,6 @@ fun RemoteScreen(
     onRunAgain: () -> Unit,
     onDismissVpn: () -> Unit,
     onCancelSearch: () -> Unit,
-    onChoice: (Choice) -> Unit,
     onClose: () -> Unit,
 ) {
     var panel by rememberSaveable { mutableStateOf(Panel.NONE) }
@@ -126,23 +124,15 @@ fun RemoteScreen(
         ) {
             Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 ChatCorner(onClose)
-                if (state.choices.isEmpty()) {
-                    Text(
-                        state.status,
-                        Modifier.weight(1f).padding(horizontal = 8.dp),
-                        color = if (state.statusFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else {
-                    // This takes the place of the status, so nothing below moves.
-                    Box(Modifier.weight(1f), Alignment.Center) {
-                        val only = state.choices.singleOrNull()
-                        if (only != null) ChoiceButton(only.label) { onChoice(only) } else ChoiceButton("${state.choices.size} other sources", onClose)
-                    }
-                }
+                Text(
+                    state.status,
+                    Modifier.weight(1f).padding(horizontal = 8.dp),
+                    color = if (state.statusFailed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Box(Modifier.size(28.dp))
             }
             if (update?.ready != null && update.needsTap) UpdateNotice(update, onUpdate)
