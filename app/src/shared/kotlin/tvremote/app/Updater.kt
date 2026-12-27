@@ -39,6 +39,8 @@ data class UpdateState(
     /** True if it can't go in without the person. */
     val needsTap: Boolean = false,
     val working: Boolean = false,
+    /** The person closed the notice. It comes back with the next check. */
+    val dismissed: Boolean = false,
     val message: String? = null,
 )
 
@@ -78,7 +80,7 @@ class Updater(
                 val update = withContext(Dispatchers.IO) {
                     updates.find(installer.version, installer.kind)?.also { files = updates.download(it, folder) }
                 }
-                if (update != null) _state.update { it.copy(ready = update.version, needsTap = !installer.allowed) }
+                if (update != null) _state.update { it.copy(ready = update.version, needsTap = !installer.allowed, dismissed = false) }
                 if (update == null) "This is the newest version" else null
             } catch (e: IOException) {
                 "I couldn't check for updates. ${e.message ?: "Check your internet"}"
@@ -95,6 +97,8 @@ class Updater(
         }
         run(quiet = false)
     }
+
+    fun dismiss() = _state.update { it.copy(dismissed = true) }
 
     /** Installing closes the app, so it waits until nobody is looking at it. */
     fun appHidden(idle: Boolean) {

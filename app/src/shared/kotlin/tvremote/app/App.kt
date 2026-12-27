@@ -111,8 +111,6 @@ fun App(viewModel: RemoteViewModel, openScreenPicker: () -> Boolean) {
             )
             Screen.REMOTE -> RemoteScreen(
                 state = state,
-                update = update,
-                onUpdate = { viewModel.updater?.install() },
                 onAction = { viewModel.run(it) },
                 onRepeat = viewModel::repeat,
                 onTyping = { open -> if (open) viewModel.startTyping() else viewModel.stopTyping() },
@@ -158,5 +156,9 @@ fun App(viewModel: RemoteViewModel, openScreenPicker: () -> Boolean) {
                 onClose = if (state.ready) ({ viewModel.show(Screen.ASK) }) else null,
             )
         }
+    }
+    // Never over the settings or the setup, where the person may be entering something.
+    if (update?.ready != null && !update.dismissed && state.ready && state.screen in listOf(Screen.REMOTE, Screen.ASK)) {
+        UpdateOverlay(update, onUpdate = { viewModel.updater?.install() }, onDismiss = { viewModel.updater?.dismiss() })
     }
 }

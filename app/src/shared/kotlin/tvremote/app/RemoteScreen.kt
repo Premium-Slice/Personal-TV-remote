@@ -100,8 +100,6 @@ private enum class Panel { NONE, KEYBOARD, NUMBERS }
 @Composable
 fun RemoteScreen(
     state: UiState,
-    update: UpdateState?,
-    onUpdate: () -> Unit,
     onAction: (Action) -> Unit,
     onRepeat: (Action) -> Unit,
     onTyping: (Boolean) -> Unit,
@@ -135,7 +133,6 @@ fun RemoteScreen(
                 )
                 Box(Modifier.size(28.dp))
             }
-            if (update?.ready != null && update.needsTap) UpdateNotice(update, onUpdate)
             state.searchingFor?.let { SearchNotice(it, onCancelSearch) }
             state.vpnStop?.let { VpnNotice(state.vpn, onRunAgain, onDismissVpn) }
             Keys {
@@ -216,16 +213,6 @@ private fun ChatCorner(onClick: () -> Unit) = Row(
         Icon(painter(Picture.CHAT), "Back to", Modifier.size(20.dp))
         Text("Chat", style = MaterialTheme.typography.titleSmall)
     }
-}
-
-/** Shows only when the update can't go in by itself. */
-@Composable
-private fun UpdateNotice(update: UpdateState, onUpdate: () -> Unit) = Row(
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, keyShape).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Text(update.message ?: "Version ${update.ready} is ready", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-    TextButton(onUpdate, enabled = !update.working) { Text("Install") }
 }
 
 /** Stays above the remote, so that the keys below can connect IPVanish. */

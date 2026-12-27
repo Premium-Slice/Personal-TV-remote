@@ -132,4 +132,20 @@ class UpdaterTest {
         assertEquals("No room", updater.settled().message)
         assertEquals("2.0", updater.state.value.ready)
     }
+
+    @Test
+    fun `a dismissed notice comes back with the next check`() {
+        val updater = updater(Phone("1.0", allowed = true))
+        updater.appShown()
+        assertFalse(updater.settled().dismissed)
+        updater.dismiss()
+        updater.appShown()
+        assertTrue(updater.settled().dismissed)
+        time += 61 * 60 * 1000L
+        updater.appShown()
+        assertFalse(runBlocking { withTimeout(5000) { updater.state.first { !it.working } } }.dismissed)
+        updater.dismiss()
+        updater.appHidden(idle = true)
+        assertEquals(listOf(true), installs)
+    }
 }
